@@ -1,21 +1,62 @@
-# Study Spaces (`study-spaces`) — Unified Hermes Agent + Desktop Plugin
+# Study Spaces (`study-spaces`)
 
-Multi-session **Study Spaces** (学习空间) for [Hermes Agent](https://github.com/NousResearch/hermes-agent) and Hermes Desktop / Web App. Organize related chats (Web, Desktop, or Telegram), shared PDF/image/Markdown/code materials, a CAS-versioned Wiki with Diff & rollback, auto-evolving space skills, select-to-quote, and a retro pixel-art companion sidebar in one zero-dependency unified plugin.
+**Unified Hermes Agent + Desktop / Web App Plugin**
+
+Multi-session **Study Spaces** (学习空间) for [Hermes Agent](https://github.com/NousResearch/hermes-agent) and Hermes Desktop / Web App. Unify related chats (Web, Desktop, or Telegram), a bookshelf of shared PDF/image/Markdown/code materials with modal close-reading, a CAS-versioned Wiki with Diff & rollback, auto-evolving space skills, select-to-quote, Dynamic Island composer badge, and a retro pixel-art companion sidebar — all in one zero-dependency plugin.
+
+<p align="center">
+  <img src="docs/images/chat-companion.jpg" alt="Study Spaces — Main Chat with Dynamic Island Badge and Pixel Companion Sidebar" width="100%" />
+</p>
+
+## Showcase
+
+### Multi-Session Workbench — Wiki, Space Skills & Revision History
+
+Group multiple Hermes sessions into a topic-scoped Study Space. Bound chats are automatically summarized into a CAS-versioned Wiki (`wiki/INDEX.md`, topic notes, gap trackers) and reusable Space Skills (`skills/<slug>/SKILL.md`), with full Unified Diff inspection and one-click rollback.
+
+<p align="center">
+  <img src="docs/images/wiki-workbench.jpg" alt="Study Space Workbench — Bound Chats, Wiki, Skills, Revisions, and Companion Sidebar" width="100%" />
+</p>
+
+### Bookshelf Materials & Modal Document Close-Reading
+
+Upload PDFs, images, Markdown, or code via a clean Portal modal and browse them in a visual bookshelf grid with real page-1 covers. Click any material to open the frosted-glass reader modal with keyboard pagination (`←`/`→`), outline navigation, extracted text toggle, **Quote to Chat**, **Ask Companion**, and on-demand **AI Close-Reading**.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/materials-bookshelf.jpg" alt="Study Spaces Bookshelf Materials Grid" width="100%" />
+      <br /><sub><b>Bookshelf Grid</b> — Real PDF/image covers &amp; typographic doc covers</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/reader-modal.jpg" alt="Modal PDF & Material Reader Overlay" width="100%" />
+      <br /><sub><b>Modal Reader</b> — Original page view, Outline, Quote &amp; AI Notes</sub>
+    </td>
+  </tr>
+</table>
+
+### Animated Retro Pixel Companion (3 Action Modules + Custom Skins)
+
+Your study companion lives framelessly in the right sidebar and animates in real time across 3 action modules (**Idle**, **Working**, **Organizing**). Ships with original MIT-licensed 32×32 pixel sprites, plus a built-in **Custom Skin Uploader** so you can drop in your own PNG/WebP/GIF character sprites locally.
+
+<p align="center">
+  <img src="docs/images/companion-sprites.gif" alt="Animated 3-Pose Pixel Companion — Idle, Working, Organizing" width="660" />
+</p>
 
 ## Features
 
 - **Multi-Session Knowledge Spaces**: Group multiple Hermes sessions (including Telegram chats) into topic-scoped Study Spaces. Bound sessions automatically receive ephemeral `pre_llm_call` context (`wiki/INDEX.md`, enabled space skills, and shared material index) without polluting chat history.
-- **Shared Materials & PDF Page Close-Reading**: Upload PDFs, images, Markdown, and code files (deduplicated via SHA-256 CAS). Automatically extracts outlines and per-page text, renders PDF pages on demand, and provides AI close-reading per page with `[mat:<id>#p<page>]` citations and optional one-click Wiki saving.
+- **Bookshelf Materials & Modal PDF Close-Reading**: Upload PDFs, images, Markdown, and code files (deduplicated via SHA-256 CAS). Browse uploads in a responsive bookshelf grid with real rendered page-1 covers; click any item to inspect the original document inside a frosted-glass modal reader with outline navigation, keyboard pagination, `[mat:<id>#p<page>]` citations, and per-page AI close-reading with optional one-click Wiki saving.
 - **CAS-Versioned Wiki, Diff & Rollback**: Every edit (manual, `@Bot`, agent tool, or auto-digest) is validated against a strict path allowlist (`wiki/**/*.md`, `skills/<slug>/SKILL.md`), secret-redacted, stored in an immutable SHA-256 CAS, and recorded as revision `rN`. View collapsible revision summaries, expand full colored Unified Diffs, single-step **Revert**, or full-snapshot **Restore**.
 - **Auto-Digest & Space Skill Promotion**: `post_llm_call` tracks pending turns and schedules a debounced idle background digest to incrementally consolidate discussions into Wiki notes and reusable `skills/<slug>/SKILL.md`. Promote any space skill into `<HERMES_HOME>/skills/study-spaces/<slug>/SKILL.md` for global availability across all Hermes sessions.
 - **Native Select-to-Quote & Dynamic Island Indicator**:
-  - Highlight text in any chat message to pop up a floating **`Add to chat | Ask in sidebar`** bubble right above the selection.
+  - Highlight text in any chat message to pop up a floating **`Add to chat | Ask in sidebar`** capsule right above the selection.
   - Queued quotes appear as a compact **`N quotes ×`** pill and are prepended cleanly via `COMPOSER_AREAS.middleware` on send.
   - Bound sessions display a minimal circular beaker badge inside the composer that expands smoothly on hover like a Dynamic Island to reveal **Space Panel** and **Digest**.
 - **Animated Retro Pixel Companion Sidebar**:
-  - Frameless 32×32 pixel-art study companion with 3 live animated action modules: **Idle** (listening to music), **Working** (typing at desk when `@Bot` or the bound main chat is busy), and **Organizing** (sorting books while Digest or material indexing runs).
-  - Ships with 100% original MIT-licensed pixel sprites and includes a built-in **Custom Skin Uploader** (stored locally in `ctx.storage`) so you can upload your own PNG/WebP/GIF character sprites for Idle, Working, and Organizing states.
-- **Bilingual UI (English-first + Chinese)**: Automatically follows Hermes Desktop / Web App locale (`en` default, full `zh` localization).
+  - Frameless 32×32 pixel-art study companion with live **Idle**, **Working**, and **Organizing** animations that respond to main chat activity, `@Bot` turns, uploads, and background digests.
+  - Built-in **Custom Skin Uploader** (palette icon in the sidebar top-right, persisted in `ctx.storage`).
+- **Bilingual UI (English-first + Chinese)**: Automatically follows Hermes Desktop / Web App locale (`en` default, full `zh` localization) and inherits Hermes Portal light & dark themes.
 
 ## Installation
 
@@ -40,7 +81,8 @@ Restart the Hermes gateway / desktop backend and reload Hermes Web App or Deskto
 2. Open any chat and press **`⌘⌥S`** (`Ctrl+Alt+S`) or click **Study Space** in the bottom status bar to open the right companion sidebar and attach the current chat.
 3. Hover the circular beaker icon in the chat composer to open the **Space Panel** or trigger **Digest**.
 4. Highlight any text in a chat message to **Add to chat** or **Ask in sidebar**.
-5. Click the pixel companion sprite to preview its 3 poses, or click the palette icon in the top-right corner of the sidebar to upload custom sprites.
+5. Upload PDFs/notes via **Upload Files** in the **Materials** tab, then click any cover on the bookshelf to read, quote, or run **AI Close-Reading**.
+6. Click the pixel companion sprite to preview its 3 poses, or click the palette icon in the top-right corner of the sidebar to upload custom sprites.
 
 ## Agent Tools & Lifecycle Hooks
 
