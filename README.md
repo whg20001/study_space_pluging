@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/banner.png" alt="Study Spaces — Unified Hermes Agent + Desktop Plugin" width="100%" />
-</p>
+![Study Spaces — Unified Hermes Agent + Desktop Plugin](docs/banner.png)
 
 # Study Spaces (`study-spaces`)
 
@@ -14,42 +12,27 @@ Multi-session **Study Spaces** (学习空间) for [Hermes Agent](https://github.
 
 Attach any Hermes chat to a Study Space to inject its live Wiki context automatically. Hover the circular beaker icon inside the composer to expand **Space Panel** and **Digest**, or highlight any message text to **Add to chat** or **Ask in sidebar**.
 
-<p align="center">
-  <img src="docs/images/chat-companion.jpg" alt="Study Spaces — Main Chat with Dynamic Island Badge and Pixel Companion Sidebar" width="100%" />
-</p>
+![Study Spaces — Main Chat with Dynamic Island Badge and Pixel Companion Sidebar](docs/images/chat-companion.jpg)
 
 ### Multi-Session Workbench — Wiki, Space Skills & Revision History
 
 Group multiple Hermes sessions into a topic-scoped Study Space. Bound chats are automatically summarized into a CAS-versioned Wiki (`wiki/INDEX.md`, topic notes, gap trackers) and reusable Space Skills (`skills/<slug>/SKILL.md`), with full Unified Diff inspection and one-click rollback.
 
-<p align="center">
-  <img src="docs/images/wiki-workbench.jpg" alt="Study Space Workbench — Bound Chats, Wiki, Skills, Revisions, and Companion Sidebar" width="100%" />
-</p>
+![Study Space Workbench — Bound Chats, Wiki, Skills, Revisions, and Companion Sidebar](docs/images/wiki-workbench.jpg)
 
 ### Bookshelf Materials & Modal Document Close-Reading
 
 Upload PDFs, images, Markdown, or code via a clean Portal modal and browse them in a visual bookshelf grid with real page-1 covers. Click any material to open the frosted-glass reader modal with keyboard pagination (`←`/`→`), outline navigation, extracted text toggle, **Quote to Chat**, **Ask Companion**, and on-demand **AI Close-Reading**.
 
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <img src="docs/images/materials-bookshelf.jpg" alt="Study Spaces Bookshelf Materials Grid" width="100%" />
-      <br /><sub><b>Bookshelf Grid</b> — Real PDF/image covers &amp; typographic doc covers</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="docs/images/reader-modal.jpg" alt="Modal PDF & Material Reader Overlay" width="100%" />
-      <br /><sub><b>Modal Reader</b> — Original page view, Outline, Quote &amp; AI Notes</sub>
-    </td>
-  </tr>
-</table>
+| Bookshelf Grid — Real PDF/image & typographic covers | Modal Reader — Original page view, Outline, Quote & AI Notes |
+| :---: | :---: |
+| ![Study Spaces Bookshelf Materials Grid](docs/images/materials-bookshelf.jpg) | ![Modal PDF & Material Reader Overlay](docs/images/reader-modal.jpg) |
 
 ### Animated Retro Pixel Companion (3 Action Modules + Custom Skins)
 
 Your study companion lives framelessly in the right sidebar and animates in real time across 3 action modules (**Idle**, **Working**, **Organizing**). Ships with original MIT-licensed 32×32 pixel sprites, plus a built-in **Custom Skin Uploader** so you can drop in your own PNG/WebP/GIF character sprites locally.
 
-<p align="center">
-  <img src="docs/images/companion-sprites.gif" alt="Animated 3-Pose Pixel Companion — Idle, Working, Organizing" width="660" />
-</p>
+![Animated 3-Pose Pixel Companion — Idle, Working, Organizing](docs/images/companion-sprites.gif)
 
 ## Features
 
