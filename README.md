@@ -1,14 +1,22 @@
+<p align="center">
+  <img src="docs/banner.png" alt="Study Spaces — Unified Hermes Agent + Desktop Plugin" width="100%" />
+</p>
+
 # Study Spaces (`study-spaces`)
 
 **Unified Hermes Agent + Desktop / Web App Plugin**
 
 Multi-session **Study Spaces** (学习空间) for [Hermes Agent](https://github.com/NousResearch/hermes-agent) and Hermes Desktop / Web App. Unify related chats (Web, Desktop, or Telegram), a bookshelf of shared PDF/image/Markdown/code materials with modal close-reading, a CAS-versioned Wiki with Diff & rollback, auto-evolving space skills, select-to-quote, Dynamic Island composer badge, and a retro pixel-art companion sidebar — all in one zero-dependency plugin.
 
+## Showcase
+
+### Main Chat with Dynamic Island Badge & Pixel Companion Sidebar
+
+Attach any Hermes chat to a Study Space to inject its live Wiki context automatically. Hover the circular beaker icon inside the composer to expand **Space Panel** and **Digest**, or highlight any message text to **Add to chat** or **Ask in sidebar**.
+
 <p align="center">
   <img src="docs/images/chat-companion.jpg" alt="Study Spaces — Main Chat with Dynamic Island Badge and Pixel Companion Sidebar" width="100%" />
 </p>
-
-## Showcase
 
 ### Multi-Session Workbench — Wiki, Space Skills & Revision History
 
