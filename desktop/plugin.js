@@ -374,6 +374,14 @@ var STUDY_SPACES_LOCALES = {
     botQuickOutlinePrompt: "Generate a structured review outline and 3 self-test questions based on this Study Space.",
     botQuickSkill: "Extract Skill",
     botQuickSkillPrompt: "Distill the most reusable methodology or checklist from this Study Space into a new space skill at `skills/<slug>/SKILL.md`.",
+    matUploadBtn: "Upload Files",
+    matModalTitle: "Upload Files",
+    matModalSection: "Source files",
+    matModalDropHint: "Add files from this computer, or drop PDF / images / Markdown / code here",
+    matModalAddBtn: "Add",
+    matModalConfirm: "Upload Files",
+    matModalConfirmCount: "Upload ({n})",
+    matModalUploading: "Uploading\u2026",
     matDropHint: "Drop PDF / images / Markdown / code files here",
     matChooseFiles: "Choose Files",
     matUploading: "Uploading & extracting\u2026",
@@ -590,6 +598,14 @@ var STUDY_SPACES_LOCALES = {
     botQuickOutlinePrompt: "\u8BF7\u57FA\u4E8E\u672C\u7A7A\u95F4\u77E5\u8BC6\u5E93\u4E3A\u6211\u751F\u6210\u4E00\u4EFD\u7ED3\u6784\u5316\u7684\u590D\u4E60\u63D0\u7EB2\u548C 3 \u9053\u81EA\u6D4B\u9898\u3002",
     botQuickSkill: "\u6C89\u6DC0\u4E3A\u7A7A\u95F4\u6280\u80FD",
     botQuickSkillPrompt: "\u8BF7\u63D0\u70BC\u672C\u7A7A\u95F4\u4E2D\u6700\u503C\u5F97\u590D\u7528\u7684\u5206\u6790\u5957\u8DEF\u6216\u89E3\u9898\u6E05\u5355\uFF0C\u6C89\u6DC0\u4E3A\u4E00\u4E2A\u65B0\u7684\u7A7A\u95F4\u6280\u80FD `skills/<slug>/SKILL.md`\u3002",
+    matUploadBtn: "\u4E0A\u4F20\u6587\u4EF6",
+    matModalTitle: "\u4E0A\u4F20\u6587\u4EF6",
+    matModalSection: "\u6E90\u6587\u4EF6",
+    matModalDropHint: "\u4ECE\u6B64\u7535\u8111\u6DFB\u52A0\u6587\u4EF6\uFF0C\u6216\u62D6\u62FD PDF / \u56FE\u7247 / Markdown / \u4EE3\u7801\u5230\u6B64\u5904",
+    matModalAddBtn: "\u6DFB\u52A0",
+    matModalConfirm: "\u4E0A\u4F20\u6587\u4EF6",
+    matModalConfirmCount: "\u4E0A\u4F20\u6587\u4EF6 ({n})",
+    matModalUploading: "\u4E0A\u4F20\u4E2D\u2026",
     matDropHint: "\u62D6\u62FD PDF / \u56FE\u7247 / Markdown / \u4EE3\u7801\u5230\u6B64\u5904",
     matChooseFiles: "\u9009\u62E9\u6587\u4EF6",
     matUploading: "\u4E0A\u4F20\u89E3\u6790\u4E2D\u2026",
@@ -1559,18 +1575,165 @@ function kindIcon(kind) {
       return "file-text";
   }
 }
-function SpaceMaterialsTab({ spaceId, materials }) {
+function UploadMaterialModal({ uploading, onClose, onUpload }) {
+  const t2 = useT();
+  const fileInputRef = useRef3(null);
+  const [dragOver, setDragOver] = useState4(false);
+  const [queuedFiles, setQueuedFiles] = useState4([]);
+  const appendFiles = (list) => {
+    if (!list || list.length === 0) return;
+    const incoming = Array.from(list);
+    setQueuedFiles((prev) => {
+      const seen = new Set(prev.map((f) => `${f.name}:${f.size}:${f.lastModified}`));
+      const next = [...prev];
+      for (const f of incoming) {
+        const key = `${f.name}:${f.size}:${f.lastModified}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          next.push(f);
+        }
+      }
+      return next;
+    });
+  };
+  const removeAt = (idx) => {
+    setQueuedFiles((prev) => prev.filter((_, i) => i !== idx));
+  };
+  const handleConfirm = () => {
+    if (queuedFiles.length === 0 || uploading) return;
+    void onUpload(queuedFiles).then(() => {
+      setQueuedFiles([]);
+      onClose();
+    });
+  };
+  return /* @__PURE__ */ jsx7(
+    "div",
+    {
+      className: "ss-modal-backdrop",
+      onClick: () => {
+        if (!uploading) onClose();
+      },
+      children: /* @__PURE__ */ jsxs6("div", { className: "ss-upload-modal", onClick: (e) => e.stopPropagation(), children: [
+        /* @__PURE__ */ jsxs6("div", { className: "ss-upload-modal-head", children: [
+          /* @__PURE__ */ jsx7("div", { className: "ss-upload-modal-title", children: t2("matModalTitle") }),
+          /* @__PURE__ */ jsx7(
+            Button4,
+            {
+              size: "xs",
+              variant: "ghost",
+              disabled: uploading,
+              onClick: onClose,
+              type: "button",
+              children: /* @__PURE__ */ jsx7(Codicon6, { name: "close", size: "0.95rem" })
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsx7("div", { className: "ss-upload-modal-section", children: t2("matModalSection") }),
+        /* @__PURE__ */ jsxs6(
+          "div",
+          {
+            className: `ss-upload-dropcard${dragOver ? " ss-upload-dropcard--over" : ""}`,
+            onDragOver: (e) => {
+              e.preventDefault();
+              setDragOver(true);
+            },
+            onDragLeave: () => setDragOver(false),
+            onDrop: (e) => {
+              e.preventDefault();
+              setDragOver(false);
+              appendFiles(e.dataTransfer.files);
+            },
+            children: [
+              /* @__PURE__ */ jsx7(
+                "input",
+                {
+                  ref: fileInputRef,
+                  type: "file",
+                  multiple: true,
+                  style: { display: "none" },
+                  onChange: (e) => {
+                    appendFiles(e.target.files);
+                    e.target.value = "";
+                  }
+                }
+              ),
+              /* @__PURE__ */ jsx7("div", { className: "ss-muted", style: { fontSize: 13 }, children: t2("matModalDropHint") }),
+              /* @__PURE__ */ jsxs6(
+                "button",
+                {
+                  className: "ss-upload-add-pill",
+                  disabled: uploading,
+                  onClick: () => fileInputRef.current?.click(),
+                  type: "button",
+                  children: [
+                    /* @__PURE__ */ jsx7(Codicon6, { name: "new-folder", size: "0.88rem" }),
+                    /* @__PURE__ */ jsx7("span", { children: t2("matModalAddBtn") })
+                  ]
+                }
+              )
+            ]
+          }
+        ),
+        queuedFiles.length > 0 && /* @__PURE__ */ jsx7("div", { className: "ss-upload-queue", children: queuedFiles.map((f, idx) => /* @__PURE__ */ jsxs6("div", { className: "ss-upload-queue-item", children: [
+          /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: 7, minWidth: 0, flex: 1 }, children: [
+            /* @__PURE__ */ jsx7(Codicon6, { name: "file", size: "0.82rem" }),
+            /* @__PURE__ */ jsx7("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: f.name }),
+            /* @__PURE__ */ jsx7("span", { className: "ss-subtle", style: { flexShrink: 0 }, children: formatBytes(f.size) })
+          ] }),
+          /* @__PURE__ */ jsx7(
+            "button",
+            {
+              className: "ss-quote-chip-close",
+              disabled: uploading,
+              title: t2("close"),
+              onClick: () => removeAt(idx),
+              type: "button",
+              children: /* @__PURE__ */ jsx7(Codicon6, { name: "close", size: "0.72rem" })
+            }
+          )
+        ] }, `${f.name}-${f.size}-${idx}`)) }),
+        /* @__PURE__ */ jsxs6("div", { className: "ss-upload-modal-foot", children: [
+          /* @__PURE__ */ jsx7(
+            "button",
+            {
+              className: "ss-upload-cancel-btn",
+              disabled: uploading,
+              onClick: onClose,
+              type: "button",
+              children: t2("wikiCancel")
+            }
+          ),
+          /* @__PURE__ */ jsx7(
+            "button",
+            {
+              className: "ss-upload-cta-btn",
+              disabled: queuedFiles.length === 0 || uploading,
+              onClick: handleConfirm,
+              type: "button",
+              children: uploading ? t2("matModalUploading") : queuedFiles.length > 0 ? t2("matModalConfirmCount", { n: queuedFiles.length }) : t2("matModalConfirm")
+            }
+          )
+        ] })
+      ] })
+    }
+  );
+}
+function SpaceMaterialsTab({
+  spaceId,
+  materials,
+  uploadModalOpen = false,
+  onCloseUploadModal
+}) {
   const t2 = useT();
   const scope = useStudyScope();
-  const fileInputRef = useRef3(null);
   const focusedTarget = useValue6($focusedMaterialTarget);
   const [selectedId, setSelectedId] = useState4(materials[0]?.material_id ?? null);
   const [page, setPage] = useState4(1);
   const [viewMode, setViewMode] = useState4("preview");
-  const [dragOver, setDragOver] = useState4(false);
   const [saveAnalysisToWiki, setSaveAnalysisToWiki] = useState4(false);
   const [customPrompt, setCustomPrompt] = useState4("");
   const [analysisText, setAnalysisText] = useState4(null);
+  const [batchUploading, setBatchUploading] = useState4(false);
   useEffect3(() => {
     if (focusedTarget && materials.some((m) => m.material_id === focusedTarget.materialId)) {
       setSelectedId(focusedTarget.materialId);
@@ -1613,6 +1776,16 @@ function SpaceMaterialsTab({ spaceId, materials }) {
     },
     onError: (err) => host7.notifyError(err, t2("matUploadFail"))
   });
+  const handleBatchUpload = async (files) => {
+    setBatchUploading(true);
+    try {
+      for (const f of files) {
+        await uploadMut.mutateAsync(f);
+      }
+    } finally {
+      setBatchUploading(false);
+    }
+  };
   const deleteMut = useMutation3({
     mutationFn: (matId) => deleteMaterial(spaceId, matId),
     onSuccess: async () => {
@@ -1638,15 +1811,6 @@ function SpaceMaterialsTab({ spaceId, materials }) {
     },
     onError: (err) => host7.notifyError(err, t2("matAiFail"))
   });
-  const handleFiles = (fileList) => {
-    if (!fileList || fileList.length === 0) return;
-    const files = Array.from(fileList);
-    void (async () => {
-      for (const f of files) {
-        await uploadMut.mutateAsync(f);
-      }
-    })();
-  };
   const quotePageTo = (target) => {
     if (!activeMat || !pageQuery.data) return;
     const snippet = (pageQuery.data.text || activeMat.summary || activeMat.original_name).trim().slice(0, 1200);
@@ -1669,53 +1833,7 @@ ${snippet}`,
   };
   const maxPages = Math.max(1, activeMat?.page_count ?? 1);
   return /* @__PURE__ */ jsxs6("div", { className: "ss-root", style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 10, padding: 14 }, children: [
-    /* @__PURE__ */ jsxs6(
-      "div",
-      {
-        className: `ss-dropzone${dragOver ? " ss-dropzone--over" : ""}`,
-        onDragOver: (e) => {
-          e.preventDefault();
-          setDragOver(true);
-        },
-        onDragLeave: () => setDragOver(false),
-        onDrop: (e) => {
-          e.preventDefault();
-          setDragOver(false);
-          handleFiles(e.dataTransfer.files);
-        },
-        children: [
-          /* @__PURE__ */ jsx7(
-            "input",
-            {
-              ref: fileInputRef,
-              type: "file",
-              multiple: true,
-              style: { display: "none" },
-              onChange: (e) => {
-                handleFiles(e.target.files);
-                e.target.value = "";
-              }
-            }
-          ),
-          /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, flexWrap: "wrap" }, children: [
-            /* @__PURE__ */ jsx7(Codicon6, { name: "cloud-upload", size: "1rem" }),
-            /* @__PURE__ */ jsx7("span", { children: t2("matDropHint") }),
-            /* @__PURE__ */ jsx7(
-              Button4,
-              {
-                size: "xs",
-                variant: "secondary",
-                disabled: uploadMut.isPending,
-                onClick: () => fileInputRef.current?.click(),
-                type: "button",
-                children: uploadMut.isPending ? t2("matUploading") : t2("matChooseFiles")
-              }
-            )
-          ] })
-        ]
-      }
-    ),
-    materials.length === 0 ? /* @__PURE__ */ jsx7("div", { className: "ss-box ss-muted", style: { textAlign: "center", padding: 24 }, children: t2("matEmpty") }) : /* @__PURE__ */ jsx7("div", { style: { display: "flex", flexDirection: "column", gap: 4, maxHeight: 150, overflowY: "auto", flexShrink: 0 }, children: materials.map((m) => {
+    materials.length === 0 ? /* @__PURE__ */ jsx7("div", { className: "ss-box ss-muted", style: { textAlign: "center", padding: 28 }, children: t2("matEmpty") }) : /* @__PURE__ */ jsx7("div", { style: { display: "flex", flexDirection: "column", gap: 4, maxHeight: 160, overflowY: "auto", flexShrink: 0 }, children: materials.map((m) => {
       const active = m.material_id === activeMat?.material_id;
       return /* @__PURE__ */ jsxs6(
         "div",
@@ -1863,7 +1981,15 @@ ${snippet}`,
         ),
         analysisText && /* @__PURE__ */ jsx7("div", { style: { paddingTop: 4, borderTop: "1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary))" }, children: /* @__PURE__ */ jsx7(MessageTextContent2, { text: analysisText }) })
       ] })
-    ] })
+    ] }),
+    uploadModalOpen && onCloseUploadModal && /* @__PURE__ */ jsx7(
+      UploadMaterialModal,
+      {
+        uploading: batchUploading || uploadMut.isPending,
+        onClose: onCloseUploadModal,
+        onUpload: handleBatchUpload
+      }
+    )
   ] });
 }
 
@@ -2453,6 +2579,7 @@ function SpacePage() {
   const [search, setSearch] = useState6("");
   const [includeArchived, setIncludeArchived] = useState6(false);
   const [modalMode, setModalMode] = useState6("none");
+  const [uploadModalOpen, setUploadModalOpen] = useState6(false);
   const [showAttachPicker, setShowAttachPicker] = useState6(false);
   const spacesQuery = useQuery6({
     queryKey: studyKeys.spaces(scope, includeArchived),
@@ -2706,45 +2833,68 @@ function SpacePage() {
           )) })
         ] }),
         /* @__PURE__ */ jsxs8("div", { className: "ss-main", children: [
-          /* @__PURE__ */ jsxs8("div", { className: "ss-tabbar", children: [
-            /* @__PURE__ */ jsxs8(
-              "button",
+          /* @__PURE__ */ jsxs8("div", { className: "ss-tabbar", style: { justifyContent: "space-between" }, children: [
+            /* @__PURE__ */ jsxs8("div", { style: { display: "flex", alignItems: "center", gap: 4 }, children: [
+              /* @__PURE__ */ jsxs8(
+                "button",
+                {
+                  className: `ss-tab${activeTab === "materials" ? " ss-tab--active" : ""}`,
+                  onClick: () => $rightPaneTab.set("materials"),
+                  type: "button",
+                  children: [
+                    /* @__PURE__ */ jsx9(Codicon8, { name: "file-pdf", size: "0.85rem" }),
+                    t2("pageTabMaterials", { n: detail.materials.length })
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxs8(
+                "button",
+                {
+                  className: `ss-tab${activeTab === "wiki" ? " ss-tab--active" : ""}`,
+                  onClick: () => $rightPaneTab.set("wiki"),
+                  type: "button",
+                  children: [
+                    /* @__PURE__ */ jsx9(Codicon8, { name: "book", size: "0.85rem" }),
+                    t2("pageTabWiki")
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxs8(
+                "button",
+                {
+                  className: `ss-tab${activeTab === "bot" ? " ss-tab--active" : ""}`,
+                  onClick: () => $rightPaneTab.set("bot"),
+                  type: "button",
+                  children: [
+                    /* @__PURE__ */ jsx9(Codicon8, { name: "comment-discussion", size: "0.85rem" }),
+                    t2("pageTabBot")
+                  ]
+                }
+              )
+            ] }),
+            activeTab === "materials" && /* @__PURE__ */ jsxs8(
+              Button6,
               {
-                className: `ss-tab${activeTab === "materials" ? " ss-tab--active" : ""}`,
-                onClick: () => $rightPaneTab.set("materials"),
+                size: "xs",
+                variant: "secondary",
+                onClick: () => setUploadModalOpen(true),
                 type: "button",
                 children: [
-                  /* @__PURE__ */ jsx9(Codicon8, { name: "file-pdf", size: "0.85rem" }),
-                  t2("pageTabMaterials", { n: detail.materials.length })
-                ]
-              }
-            ),
-            /* @__PURE__ */ jsxs8(
-              "button",
-              {
-                className: `ss-tab${activeTab === "wiki" ? " ss-tab--active" : ""}`,
-                onClick: () => $rightPaneTab.set("wiki"),
-                type: "button",
-                children: [
-                  /* @__PURE__ */ jsx9(Codicon8, { name: "book", size: "0.85rem" }),
-                  t2("pageTabWiki")
-                ]
-              }
-            ),
-            /* @__PURE__ */ jsxs8(
-              "button",
-              {
-                className: `ss-tab${activeTab === "bot" ? " ss-tab--active" : ""}`,
-                onClick: () => $rightPaneTab.set("bot"),
-                type: "button",
-                children: [
-                  /* @__PURE__ */ jsx9(Codicon8, { name: "comment-discussion", size: "0.85rem" }),
-                  t2("pageTabBot")
+                  /* @__PURE__ */ jsx9(Codicon8, { name: "cloud-upload", size: "0.82rem" }),
+                  t2("matUploadBtn")
                 ]
               }
             )
           ] }),
-          /* @__PURE__ */ jsx9("div", { style: { flex: 1, minHeight: 0, overflow: "hidden" }, children: activeTab === "materials" ? /* @__PURE__ */ jsx9(SpaceMaterialsTab, { spaceId: space.space_id, materials: detail.materials }) : activeTab === "wiki" ? /* @__PURE__ */ jsx9(SpaceWikiTab, { spaceId: space.space_id, revisions: detail.revisions }) : /* @__PURE__ */ jsx9(SpaceBotTab, { spaceId: space.space_id, spaceName: space.name }) })
+          /* @__PURE__ */ jsx9("div", { style: { flex: 1, minHeight: 0, overflow: "hidden" }, children: activeTab === "materials" ? /* @__PURE__ */ jsx9(
+            SpaceMaterialsTab,
+            {
+              spaceId: space.space_id,
+              materials: detail.materials,
+              uploadModalOpen,
+              onCloseUploadModal: () => setUploadModalOpen(false)
+            }
+          ) : activeTab === "wiki" ? /* @__PURE__ */ jsx9(SpaceWikiTab, { spaceId: space.space_id, revisions: detail.revisions }) : /* @__PURE__ */ jsx9(SpaceBotTab, { spaceId: space.space_id, spaceName: space.name }) })
         ] })
       ] }),
       modalMode === "edit" && space && /* @__PURE__ */ jsx9(
@@ -3690,6 +3840,141 @@ var PLUGIN_CSS = `
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Figure-2 style clean upload modal using Hermes Portal palette */
+.ss-upload-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  border: 1px solid var(--portal-stroke-floating-menu, var(--ui-stroke-secondary));
+  border-radius: 20px;
+  padding: 22px 24px 20px;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--ui-text-primary) 18%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ss-upload-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ss-upload-modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+  letter-spacing: -0.01em;
+}
+.ss-upload-modal-section {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-text-primary);
+}
+.ss-upload-dropcard {
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  border-radius: 14px;
+  padding: 28px 20px;
+  background: color-mix(in srgb, var(--portal-surface-control, var(--ui-bg-secondary)) 42%, var(--portal-composer-fill, transparent));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ss-upload-dropcard--over {
+  border-color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 8%, var(--portal-composer-fill, transparent));
+}
+.ss-upload-add-pill {
+  appearance: none;
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  background: var(--portal-surface-control, var(--ui-bg-quaternary));
+  color: var(--ui-text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 15px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.ss-upload-add-pill:hover {
+  background: var(--portal-surface-control-hover, var(--chrome-action-hover));
+  border-color: var(--portal-stroke-control, var(--ui-stroke-secondary));
+}
+.ss-upload-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.ss-upload-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--portal-surface-control, var(--ui-bg-secondary));
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  font-size: 12.5px;
+}
+.ss-upload-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 2px;
+}
+.ss-upload-cancel-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+.ss-upload-cancel-btn:hover {
+  color: var(--ui-text-primary);
+  background: var(--portal-surface-control, var(--chrome-action-hover));
+}
+.ss-upload-cta-btn {
+  appearance: none;
+  border: none;
+  background: var(--portal-composer-cta-fill, var(--ui-text-primary));
+  color: var(--portal-composer-cta-ink, var(--ui-bg-primary));
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 20px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.ss-upload-cta-btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+.ss-upload-cta-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.ss-upload-cta-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .ss-field {
   display: flex;

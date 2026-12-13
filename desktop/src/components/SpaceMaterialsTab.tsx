@@ -16,6 +16,8 @@ import type { StudyMaterial } from '../types'
 interface Props {
   spaceId: string
   materials: StudyMaterial[]
+  uploadModalOpen?: boolean
+  onCloseUploadModal?: () => void
 }
 
 function formatBytes(n: number): string {
@@ -39,19 +41,176 @@ function kindIcon(kind: StudyMaterial['kind']): string {
   }
 }
 
-export function SpaceMaterialsTab({ spaceId, materials }: Props) {
+interface UploadModalProps {
+  uploading: boolean
+  onClose: () => void
+  onUpload: (files: File[]) => Promise<void>
+}
+
+function UploadMaterialModal({ uploading, onClose, onUpload }: UploadModalProps) {
+  const t = useT()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [dragOver, setDragOver] = useState(false)
+  const [queuedFiles, setQueuedFiles] = useState<File[]>([])
+
+  const appendFiles = (list: FileList | null) => {
+    if (!list || list.length === 0) return
+    const incoming = Array.from(list)
+    setQueuedFiles(prev => {
+      const seen = new Set(prev.map(f => `${f.name}:${f.size}:${f.lastModified}`))
+      const next = [...prev]
+      for (const f of incoming) {
+        const key = `${f.name}:${f.size}:${f.lastModified}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          next.push(f)
+        }
+      }
+      return next
+    })
+  }
+
+  const removeAt = (idx: number) => {
+    setQueuedFiles(prev => prev.filter((_, i) => i !== idx))
+  }
+
+  const handleConfirm = () => {
+    if (queuedFiles.length === 0 || uploading) return
+    void onUpload(queuedFiles).then(() => {
+      setQueuedFiles([])
+      onClose()
+    })
+  }
+
+  return (
+    <div
+      className="ss-modal-backdrop"
+      onClick={() => {
+        if (!uploading) onClose()
+      }}
+    >
+      <div className="ss-upload-modal" onClick={e => e.stopPropagation()}>
+        <div className="ss-upload-modal-head">
+          <div className="ss-upload-modal-title">{t('matModalTitle')}</div>
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={uploading}
+            onClick={onClose}
+            type="button"
+          >
+            <Codicon name="close" size="0.95rem" />
+          </Button>
+        </div>
+
+        <div className="ss-upload-modal-section">{t('matModalSection')}</div>
+
+        <div
+          className={`ss-upload-dropcard${dragOver ? ' ss-upload-dropcard--over' : ''}`}
+          onDragOver={e => {
+            e.preventDefault()
+            setDragOver(true)
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={e => {
+            e.preventDefault()
+            setDragOver(false)
+            appendFiles(e.dataTransfer.files)
+          }}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            style={{ display: 'none' }}
+            onChange={e => {
+              appendFiles(e.target.files)
+              e.target.value = ''
+            }}
+          />
+          <div className="ss-muted" style={{ fontSize: 13 }}>
+            {t('matModalDropHint')}
+          </div>
+          <button
+            className="ss-upload-add-pill"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            type="button"
+          >
+            <Codicon name="new-folder" size="0.88rem" />
+            <span>{t('matModalAddBtn')}</span>
+          </button>
+        </div>
+
+        {queuedFiles.length > 0 && (
+          <div className="ss-upload-queue">
+            {queuedFiles.map((f, idx) => (
+              <div key={`${f.name}-${f.size}-${idx}`} className="ss-upload-queue-item">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
+                  <Codicon name="file" size="0.82rem" />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                  <span className="ss-subtle" style={{ flexShrink: 0 }}>
+                    {formatBytes(f.size)}
+                  </span>
+                </div>
+                <button
+                  className="ss-quote-chip-close"
+                  disabled={uploading}
+                  title={t('close')}
+                  onClick={() => removeAt(idx)}
+                  type="button"
+                >
+                  <Codicon name="close" size="0.72rem" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="ss-upload-modal-foot">
+          <button
+            className="ss-upload-cancel-btn"
+            disabled={uploading}
+            onClick={onClose}
+            type="button"
+          >
+            {t('wikiCancel')}
+          </button>
+          <button
+            className="ss-upload-cta-btn"
+            disabled={queuedFiles.length === 0 || uploading}
+            onClick={handleConfirm}
+            type="button"
+          >
+            {uploading
+              ? t('matModalUploading')
+              : queuedFiles.length > 0
+                ? t('matModalConfirmCount', { n: queuedFiles.length })
+                : t('matModalConfirm')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function SpaceMaterialsTab({
+  spaceId,
+  materials,
+  uploadModalOpen = false,
+  onCloseUploadModal,
+}: Props) {
   const t = useT()
   const scope = useStudyScope()
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const focusedTarget = useValue($focusedMaterialTarget)
 
   const [selectedId, setSelectedId] = useState<string | null>(materials[0]?.material_id ?? null)
   const [page, setPage] = useState(1)
   const [viewMode, setViewMode] = useState<'preview' | 'text'>('preview')
-  const [dragOver, setDragOver] = useState(false)
   const [saveAnalysisToWiki, setSaveAnalysisToWiki] = useState(false)
   const [customPrompt, setCustomPrompt] = useState('')
   const [analysisText, setAnalysisText] = useState<string | null>(null)
+  const [batchUploading, setBatchUploading] = useState(false)
 
   useEffect(() => {
     if (focusedTarget && materials.some(m => m.material_id === focusedTarget.materialId)) {
@@ -101,6 +260,17 @@ export function SpaceMaterialsTab({ spaceId, materials }: Props) {
     onError: err => host.notifyError(err, t('matUploadFail')),
   })
 
+  const handleBatchUpload = async (files: File[]) => {
+    setBatchUploading(true)
+    try {
+      for (const f of files) {
+        await uploadMut.mutateAsync(f)
+      }
+    } finally {
+      setBatchUploading(false)
+    }
+  }
+
   const deleteMut = useMutation({
     mutationFn: (matId: string) => deleteMaterial(spaceId, matId),
     onSuccess: async () => {
@@ -129,16 +299,6 @@ export function SpaceMaterialsTab({ spaceId, materials }: Props) {
     onError: err => host.notifyError(err, t('matAiFail')),
   })
 
-  const handleFiles = (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return
-    const files = Array.from(fileList)
-    void (async () => {
-      for (const f of files) {
-        await uploadMut.mutateAsync(f)
-      }
-    })()
-  }
-
   const quotePageTo = (target: 'main' | 'bot') => {
     if (!activeMat || !pageQuery.data) return
     const snippet = (pageQuery.data.text || activeMat.summary || activeMat.original_name).trim().slice(0, 1200)
@@ -163,50 +323,12 @@ export function SpaceMaterialsTab({ spaceId, materials }: Props) {
 
   return (
     <div className="ss-root" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 10, padding: 14 }}>
-      <div
-        className={`ss-dropzone${dragOver ? ' ss-dropzone--over' : ''}`}
-        onDragOver={e => {
-          e.preventDefault()
-          setDragOver(true)
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={e => {
-          e.preventDefault()
-          setDragOver(false)
-          handleFiles(e.dataTransfer.files)
-        }}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          style={{ display: 'none' }}
-          onChange={e => {
-            handleFiles(e.target.files)
-            e.target.value = ''
-          }}
-        />
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <Codicon name="cloud-upload" size="1rem" />
-          <span>{t('matDropHint')}</span>
-          <Button
-            size="xs"
-            variant="secondary"
-            disabled={uploadMut.isPending}
-            onClick={() => fileInputRef.current?.click()}
-            type="button"
-          >
-            {uploadMut.isPending ? t('matUploading') : t('matChooseFiles')}
-          </Button>
-        </div>
-      </div>
-
       {materials.length === 0 ? (
-        <div className="ss-box ss-muted" style={{ textAlign: 'center', padding: 24 }}>
+        <div className="ss-box ss-muted" style={{ textAlign: 'center', padding: 28 }}>
           {t('matEmpty')}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 150, overflowY: 'auto', flexShrink: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 160, overflowY: 'auto', flexShrink: 0 }}>
           {materials.map(m => {
             const active = m.material_id === activeMat?.material_id
             return (
@@ -377,6 +499,14 @@ export function SpaceMaterialsTab({ spaceId, materials }: Props) {
             )}
           </div>
         </div>
+      )}
+
+      {uploadModalOpen && onCloseUploadModal && (
+        <UploadMaterialModal
+          uploading={batchUploading || uploadMut.isPending}
+          onClose={onCloseUploadModal}
+          onUpload={handleBatchUpload}
+        />
       )}
     </div>
   )

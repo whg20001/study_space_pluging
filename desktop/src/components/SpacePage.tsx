@@ -178,6 +178,7 @@ export function SpacePage() {
   const [search, setSearch] = useState('')
   const [includeArchived, setIncludeArchived] = useState(false)
   const [modalMode, setModalMode] = useState<'none' | 'create' | 'edit'>('none')
+  const [uploadModalOpen, setUploadModalOpen] = useState(false)
   const [showAttachPicker, setShowAttachPicker] = useState(false)
 
   const spacesQuery = useQuery({
@@ -462,35 +463,54 @@ export function SpacePage() {
             </div>
 
             <div className="ss-main">
-              <div className="ss-tabbar">
-                <button
-                  className={`ss-tab${activeTab === 'materials' ? ' ss-tab--active' : ''}`}
-                  onClick={() => $rightPaneTab.set('materials')}
-                  type="button"
-                >
-                  <Codicon name="file-pdf" size="0.85rem" />
-                  {t('pageTabMaterials', { n: detail.materials.length })}
-                </button>
-                <button
-                  className={`ss-tab${activeTab === 'wiki' ? ' ss-tab--active' : ''}`}
-                  onClick={() => $rightPaneTab.set('wiki')}
-                  type="button"
-                >
-                  <Codicon name="book" size="0.85rem" />
-                  {t('pageTabWiki')}
-                </button>
-                <button
-                  className={`ss-tab${activeTab === 'bot' ? ' ss-tab--active' : ''}`}
-                  onClick={() => $rightPaneTab.set('bot')}
-                  type="button"
-                >
-                  <Codicon name="comment-discussion" size="0.85rem" />
-                  {t('pageTabBot')}
-                </button>
+              <div className="ss-tabbar" style={{ justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <button
+                    className={`ss-tab${activeTab === 'materials' ? ' ss-tab--active' : ''}`}
+                    onClick={() => $rightPaneTab.set('materials')}
+                    type="button"
+                  >
+                    <Codicon name="file-pdf" size="0.85rem" />
+                    {t('pageTabMaterials', { n: detail.materials.length })}
+                  </button>
+                  <button
+                    className={`ss-tab${activeTab === 'wiki' ? ' ss-tab--active' : ''}`}
+                    onClick={() => $rightPaneTab.set('wiki')}
+                    type="button"
+                  >
+                    <Codicon name="book" size="0.85rem" />
+                    {t('pageTabWiki')}
+                  </button>
+                  <button
+                    className={`ss-tab${activeTab === 'bot' ? ' ss-tab--active' : ''}`}
+                    onClick={() => $rightPaneTab.set('bot')}
+                    type="button"
+                  >
+                    <Codicon name="comment-discussion" size="0.85rem" />
+                    {t('pageTabBot')}
+                  </button>
+                </div>
+
+                {activeTab === 'materials' && (
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    onClick={() => setUploadModalOpen(true)}
+                    type="button"
+                  >
+                    <Codicon name="cloud-upload" size="0.82rem" />
+                    {t('matUploadBtn')}
+                  </Button>
+                )}
               </div>
               <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
                 {activeTab === 'materials' ? (
-                  <SpaceMaterialsTab spaceId={space.space_id} materials={detail.materials} />
+                  <SpaceMaterialsTab
+                    spaceId={space.space_id}
+                    materials={detail.materials}
+                    uploadModalOpen={uploadModalOpen}
+                    onCloseUploadModal={() => setUploadModalOpen(false)}
+                  />
                 ) : activeTab === 'wiki' ? (
                   <SpaceWikiTab spaceId={space.space_id} revisions={detail.revisions} />
                 ) : (

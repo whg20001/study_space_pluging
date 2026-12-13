@@ -721,6 +721,141 @@ const PLUGIN_CSS = `
   flex-direction: column;
   gap: 12px;
 }
+
+/* Figure-2 style clean upload modal using Hermes Portal palette */
+.ss-upload-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  border: 1px solid var(--portal-stroke-floating-menu, var(--ui-stroke-secondary));
+  border-radius: 20px;
+  padding: 22px 24px 20px;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--ui-text-primary) 18%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ss-upload-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ss-upload-modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+  letter-spacing: -0.01em;
+}
+.ss-upload-modal-section {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-text-primary);
+}
+.ss-upload-dropcard {
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  border-radius: 14px;
+  padding: 28px 20px;
+  background: color-mix(in srgb, var(--portal-surface-control, var(--ui-bg-secondary)) 42%, var(--portal-composer-fill, transparent));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ss-upload-dropcard--over {
+  border-color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 8%, var(--portal-composer-fill, transparent));
+}
+.ss-upload-add-pill {
+  appearance: none;
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  background: var(--portal-surface-control, var(--ui-bg-quaternary));
+  color: var(--ui-text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 15px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.ss-upload-add-pill:hover {
+  background: var(--portal-surface-control-hover, var(--chrome-action-hover));
+  border-color: var(--portal-stroke-control, var(--ui-stroke-secondary));
+}
+.ss-upload-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.ss-upload-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--portal-surface-control, var(--ui-bg-secondary));
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  font-size: 12.5px;
+}
+.ss-upload-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 2px;
+}
+.ss-upload-cancel-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+.ss-upload-cancel-btn:hover {
+  color: var(--ui-text-primary);
+  background: var(--portal-surface-control, var(--chrome-action-hover));
+}
+.ss-upload-cta-btn {
+  appearance: none;
+  border: none;
+  background: var(--portal-composer-cta-fill, var(--ui-text-primary));
+  color: var(--portal-composer-cta-ink, var(--ui-bg-primary));
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 8px 20px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.ss-upload-cta-btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+.ss-upload-cta-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.ss-upload-cta-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .ss-field {
   display: flex;
   flex-direction: column;
