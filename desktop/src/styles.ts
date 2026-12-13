@@ -1153,9 +1153,129 @@ const PLUGIN_CSS = `
 .ss-reader-head-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
   flex-shrink: 0;
+}
+.ss-reader-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+.ss-reader-pager {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--portal-surface-control, var(--ui-bg-quaternary));
+  box-shadow: inset 0 0 0 1px var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+}
+.ss-reader-pager-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ss-reader-pager-btn:hover:not(:disabled) {
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  color: var(--ui-text-primary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
+}
+.ss-reader-pager-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.ss-reader-pager-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ss-reader-btn {
+  appearance: none;
+  border: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+.ss-reader-btn:hover:not(:disabled) {
+  background: var(--portal-surface-control-hover, var(--chrome-action-hover));
+  color: var(--ui-text-primary);
+}
+.ss-reader-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ss-reader-btn--pill {
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  color: var(--ui-text-primary);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--ui-text-primary) 6%, transparent),
+    inset 0 0 0 1px var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+}
+.ss-reader-btn--pill:hover:not(:disabled) {
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--ui-text-primary) 10%, transparent),
+    inset 0 0 0 1px var(--portal-stroke-control, var(--ui-stroke-secondary));
+}
+.ss-reader-btn--active {
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--portal-composer-fill, transparent));
+  color: var(--ui-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 28%, transparent);
+}
+.ss-reader-btn--active:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ui-accent) 18%, var(--portal-composer-fill, transparent));
+  color: var(--ui-accent);
+}
+.ss-reader-icon-btn {
+  appearance: none;
+  border: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ss-reader-icon-btn:hover {
+  background: var(--portal-surface-control-hover, var(--chrome-action-hover));
+  color: var(--ui-text-primary);
+}
+.ss-reader-icon-btn--danger:hover {
+  background: color-mix(in srgb, var(--ui-danger, var(--dt-destructive)) 10%, transparent);
+  color: var(--ui-danger, var(--dt-destructive));
 }
 .ss-reader-body {
   flex: 1;

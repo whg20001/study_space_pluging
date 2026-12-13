@@ -436,83 +436,100 @@ function MaterialReaderModal({ spaceId, scope, material, initialPage, onClose, o
 
           <div className="ss-reader-head-controls">
             {maxPages > 1 && (
-              <>
-                <Button
-                  size="xs"
-                  variant="outline"
+              <div className="ss-reader-pager">
+                <button
+                  className="ss-reader-pager-btn"
                   title={t('matPrevPage')}
                   disabled={page <= 1}
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   type="button"
                 >
                   <Codicon name="chevron-left" size="0.8rem" />
-                </Button>
-                <span className="ss-pill">{t('matPageCounter', { page, max: maxPages })}</span>
-                <Button
-                  size="xs"
-                  variant="outline"
+                </button>
+                <span className="ss-reader-pager-label">{t('matPageCounter', { page, max: maxPages })}</span>
+                <button
+                  className="ss-reader-pager-btn"
                   title={t('matNextPage')}
                   disabled={page >= maxPages}
                   onClick={() => setPage(p => Math.min(maxPages, p + 1))}
                   type="button"
                 >
                   <Codicon name="chevron-right" size="0.8rem" />
-                </Button>
-              </>
+                </button>
+              </div>
             )}
 
             {material.kind === 'pdf' && (
-              <Button
-                size="xs"
-                variant="ghost"
+              <button
+                className={`ss-reader-btn${viewMode === 'text' ? ' ss-reader-btn--active' : ''}`}
                 onClick={() => setViewMode(m => (m === 'preview' ? 'text' : 'preview'))}
                 type="button"
               >
+                <Codicon name={viewMode === 'preview' ? 'file-text' : 'file-pdf'} size="0.8rem" />
                 {viewMode === 'preview' ? t('matShowText') : t('matShowRender')}
-              </Button>
+              </button>
             )}
 
             {hasOutline && (
-              <Button
-                size="xs"
-                variant={showOutline ? 'secondary' : 'ghost'}
+              <button
+                className={`ss-reader-btn${showOutline ? ' ss-reader-btn--active' : ''}`}
                 onClick={() => setShowOutline(v => !v)}
                 type="button"
               >
-                <Codicon name="book" size="0.78rem" />
-                {t('matOutlineBtn')} ({material.outline.length})
-              </Button>
+                <Codicon name="book" size="0.8rem" />
+                <span>
+                  {t('matOutlineBtn')} ({material.outline.length})
+                </span>
+              </button>
             )}
 
-            <Button size="xs" variant="secondary" disabled={!pageQuery.data} onClick={() => quotePageTo('main')} type="button">
-              <Codicon name="quote" size="0.75rem" />
-              {t('matQuoteMain')}
-            </Button>
-            <Button size="xs" variant="secondary" disabled={!pageQuery.data} onClick={() => quotePageTo('bot')} type="button">
-              <Codicon name="comment-discussion" size="0.75rem" />
-              {t('matQuoteBot')}
-            </Button>
-            <Button
-              size="xs"
-              variant={showAiPanel || analysisText ? 'secondary' : 'ghost'}
+            <span className="ss-reader-sep" aria-hidden="true" />
+
+            <button
+              className="ss-reader-btn ss-reader-btn--pill"
+              disabled={!pageQuery.data}
+              onClick={() => quotePageTo('main')}
+              type="button"
+            >
+              <Codicon name="quote" size="0.78rem" />
+              <span>{t('matQuoteMain')}</span>
+            </button>
+            <button
+              className="ss-reader-btn ss-reader-btn--pill"
+              disabled={!pageQuery.data}
+              onClick={() => quotePageTo('bot')}
+              type="button"
+            >
+              <Codicon name="comment-discussion" size="0.78rem" />
+              <span>{t('matQuoteBot')}</span>
+            </button>
+            <button
+              className={`ss-reader-btn${showAiPanel || analysisText ? ' ss-reader-btn--active' : ''}`}
               onClick={() => setShowAiPanel(v => !v)}
               type="button"
             >
-              <Codicon name="sparkle" size="0.78rem" />
-              {t('matAiToggle')}
-            </Button>
-            <Button
-              size="xs"
-              variant="ghost"
+              <Codicon name="sparkle" size="0.8rem" />
+              <span>{t('matAiToggle')}</span>
+            </button>
+
+            <span className="ss-reader-sep" aria-hidden="true" />
+
+            <button
+              className="ss-reader-icon-btn ss-reader-icon-btn--danger"
               title={t('pageDelete')}
               onClick={() => onDelete(material)}
               type="button"
             >
-              <Codicon name="trash" size="0.8rem" />
-            </Button>
-            <Button size="xs" variant="ghost" title={t('matCloseReader')} onClick={onClose} type="button">
-              <Codicon name="close" size="0.95rem" />
-            </Button>
+              <Codicon name="trash" size="0.82rem" />
+            </button>
+            <button
+              className="ss-reader-icon-btn"
+              title={t('matCloseReader')}
+              onClick={onClose}
+              type="button"
+            >
+              <Codicon name="close" size="0.92rem" />
+            </button>
           </div>
         </div>
 

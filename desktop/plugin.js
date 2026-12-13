@@ -1567,7 +1567,7 @@ function SpaceBotTab({
 // src/components/SpaceMaterialsTab.tsx
 import { Button as Button4, Codicon as Codicon6, GlyphSpinner as GlyphSpinner2, host as host7, MessageTextContent as MessageTextContent2, useMutation as useMutation3, useQuery as useQuery4, useValue as useValue6 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect3, useRef as useRef3, useState as useState4 } from "react";
-import { Fragment, jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
+import { jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -1922,12 +1922,11 @@ ${snippet}`,
         ] })
       ] }),
       /* @__PURE__ */ jsxs6("div", { className: "ss-reader-head-controls", children: [
-        maxPages > 1 && /* @__PURE__ */ jsxs6(Fragment, { children: [
+        maxPages > 1 && /* @__PURE__ */ jsxs6("div", { className: "ss-reader-pager", children: [
           /* @__PURE__ */ jsx7(
-            Button4,
+            "button",
             {
-              size: "xs",
-              variant: "outline",
+              className: "ss-reader-pager-btn",
               title: t2("matPrevPage"),
               disabled: page <= 1,
               onClick: () => setPage((p) => Math.max(1, p - 1)),
@@ -1935,12 +1934,11 @@ ${snippet}`,
               children: /* @__PURE__ */ jsx7(Codicon6, { name: "chevron-left", size: "0.8rem" })
             }
           ),
-          /* @__PURE__ */ jsx7("span", { className: "ss-pill", children: t2("matPageCounter", { page, max: maxPages }) }),
+          /* @__PURE__ */ jsx7("span", { className: "ss-reader-pager-label", children: t2("matPageCounter", { page, max: maxPages }) }),
           /* @__PURE__ */ jsx7(
-            Button4,
+            "button",
             {
-              size: "xs",
-              variant: "outline",
+              className: "ss-reader-pager-btn",
               title: t2("matNextPage"),
               disabled: page >= maxPages,
               onClick: () => setPage((p) => Math.min(maxPages, p + 1)),
@@ -1949,65 +1947,95 @@ ${snippet}`,
             }
           )
         ] }),
-        material.kind === "pdf" && /* @__PURE__ */ jsx7(
-          Button4,
+        material.kind === "pdf" && /* @__PURE__ */ jsxs6(
+          "button",
           {
-            size: "xs",
-            variant: "ghost",
+            className: `ss-reader-btn${viewMode === "text" ? " ss-reader-btn--active" : ""}`,
             onClick: () => setViewMode((m) => m === "preview" ? "text" : "preview"),
             type: "button",
-            children: viewMode === "preview" ? t2("matShowText") : t2("matShowRender")
+            children: [
+              /* @__PURE__ */ jsx7(Codicon6, { name: viewMode === "preview" ? "file-text" : "file-pdf", size: "0.8rem" }),
+              viewMode === "preview" ? t2("matShowText") : t2("matShowRender")
+            ]
           }
         ),
         hasOutline && /* @__PURE__ */ jsxs6(
-          Button4,
+          "button",
           {
-            size: "xs",
-            variant: showOutline ? "secondary" : "ghost",
+            className: `ss-reader-btn${showOutline ? " ss-reader-btn--active" : ""}`,
             onClick: () => setShowOutline((v) => !v),
             type: "button",
             children: [
-              /* @__PURE__ */ jsx7(Codicon6, { name: "book", size: "0.78rem" }),
-              t2("matOutlineBtn"),
-              " (",
-              material.outline.length,
-              ")"
+              /* @__PURE__ */ jsx7(Codicon6, { name: "book", size: "0.8rem" }),
+              /* @__PURE__ */ jsxs6("span", { children: [
+                t2("matOutlineBtn"),
+                " (",
+                material.outline.length,
+                ")"
+              ] })
             ]
           }
         ),
-        /* @__PURE__ */ jsxs6(Button4, { size: "xs", variant: "secondary", disabled: !pageQuery.data, onClick: () => quotePageTo("main"), type: "button", children: [
-          /* @__PURE__ */ jsx7(Codicon6, { name: "quote", size: "0.75rem" }),
-          t2("matQuoteMain")
-        ] }),
-        /* @__PURE__ */ jsxs6(Button4, { size: "xs", variant: "secondary", disabled: !pageQuery.data, onClick: () => quotePageTo("bot"), type: "button", children: [
-          /* @__PURE__ */ jsx7(Codicon6, { name: "comment-discussion", size: "0.75rem" }),
-          t2("matQuoteBot")
-        ] }),
+        /* @__PURE__ */ jsx7("span", { className: "ss-reader-sep", "aria-hidden": "true" }),
         /* @__PURE__ */ jsxs6(
-          Button4,
+          "button",
           {
-            size: "xs",
-            variant: showAiPanel || analysisText ? "secondary" : "ghost",
+            className: "ss-reader-btn ss-reader-btn--pill",
+            disabled: !pageQuery.data,
+            onClick: () => quotePageTo("main"),
+            type: "button",
+            children: [
+              /* @__PURE__ */ jsx7(Codicon6, { name: "quote", size: "0.78rem" }),
+              /* @__PURE__ */ jsx7("span", { children: t2("matQuoteMain") })
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxs6(
+          "button",
+          {
+            className: "ss-reader-btn ss-reader-btn--pill",
+            disabled: !pageQuery.data,
+            onClick: () => quotePageTo("bot"),
+            type: "button",
+            children: [
+              /* @__PURE__ */ jsx7(Codicon6, { name: "comment-discussion", size: "0.78rem" }),
+              /* @__PURE__ */ jsx7("span", { children: t2("matQuoteBot") })
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxs6(
+          "button",
+          {
+            className: `ss-reader-btn${showAiPanel || analysisText ? " ss-reader-btn--active" : ""}`,
             onClick: () => setShowAiPanel((v) => !v),
             type: "button",
             children: [
-              /* @__PURE__ */ jsx7(Codicon6, { name: "sparkle", size: "0.78rem" }),
-              t2("matAiToggle")
+              /* @__PURE__ */ jsx7(Codicon6, { name: "sparkle", size: "0.8rem" }),
+              /* @__PURE__ */ jsx7("span", { children: t2("matAiToggle") })
             ]
           }
         ),
+        /* @__PURE__ */ jsx7("span", { className: "ss-reader-sep", "aria-hidden": "true" }),
         /* @__PURE__ */ jsx7(
-          Button4,
+          "button",
           {
-            size: "xs",
-            variant: "ghost",
+            className: "ss-reader-icon-btn ss-reader-icon-btn--danger",
             title: t2("pageDelete"),
             onClick: () => onDelete(material),
             type: "button",
-            children: /* @__PURE__ */ jsx7(Codicon6, { name: "trash", size: "0.8rem" })
+            children: /* @__PURE__ */ jsx7(Codicon6, { name: "trash", size: "0.82rem" })
           }
         ),
-        /* @__PURE__ */ jsx7(Button4, { size: "xs", variant: "ghost", title: t2("matCloseReader"), onClick: onClose, type: "button", children: /* @__PURE__ */ jsx7(Codicon6, { name: "close", size: "0.95rem" }) })
+        /* @__PURE__ */ jsx7(
+          "button",
+          {
+            className: "ss-reader-icon-btn",
+            title: t2("matCloseReader"),
+            onClick: onClose,
+            type: "button",
+            children: /* @__PURE__ */ jsx7(Codicon6, { name: "close", size: "0.92rem" })
+          }
+        )
       ] })
     ] }),
     /* @__PURE__ */ jsxs6("div", { className: "ss-reader-body", children: [
@@ -3194,7 +3222,7 @@ function SpacePage() {
 // src/components/SpaceRightPane.tsx
 import { Button as Button7, Codicon as Codicon9, GlyphSpinner as GlyphSpinner5, host as host10, useMutation as useMutation6, useQuery as useQuery7, useValue as useValue9 } from "@hermes/plugin-sdk";
 import { useState as useState7 } from "react";
-import { Fragment as Fragment2, jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
+import { Fragment, jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
 function SpaceRightPane() {
   const t2 = useT();
   const scope = useStudyScope();
@@ -3243,7 +3271,7 @@ function SpaceRightPane() {
       /* @__PURE__ */ jsxs9("div", { className: "ss-box", style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
         /* @__PURE__ */ jsx10("div", { style: { fontWeight: 600 }, children: focusedSessionId ? t2("unboundTitleChat") : t2("unboundTitleIdle") }),
         /* @__PURE__ */ jsx10("div", { className: "ss-muted", children: t2("unboundDesc") }),
-        spaces.length > 0 ? /* @__PURE__ */ jsxs9(Fragment2, { children: [
+        spaces.length > 0 ? /* @__PURE__ */ jsxs9(Fragment, { children: [
           /* @__PURE__ */ jsx10(
             "select",
             {
@@ -4474,9 +4502,129 @@ var PLUGIN_CSS = `
 .ss-reader-head-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
   flex-shrink: 0;
+}
+.ss-reader-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+.ss-reader-pager {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--portal-surface-control, var(--ui-bg-quaternary));
+  box-shadow: inset 0 0 0 1px var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+}
+.ss-reader-pager-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ss-reader-pager-btn:hover:not(:disabled) {
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  color: var(--ui-text-primary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
+}
+.ss-reader-pager-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.ss-reader-pager-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ss-reader-btn {
+  appearance: none;
+  border: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+}
+.ss-reader-btn:hover:not(:disabled) {
+  background: var(--portal-surface-control-hover, var(--chrome-action-hover));
+  color: var(--ui-text-primary);
+}
+.ss-reader-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ss-reader-btn--pill {
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  color: var(--ui-text-primary);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--ui-text-primary) 6%, transparent),
+    inset 0 0 0 1px var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+}
+.ss-reader-btn--pill:hover:not(:disabled) {
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--ui-text-primary) 10%, transparent),
+    inset 0 0 0 1px var(--portal-stroke-control, var(--ui-stroke-secondary));
+}
+.ss-reader-btn--active {
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--portal-composer-fill, transparent));
+  color: var(--ui-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 28%, transparent);
+}
+.ss-reader-btn--active:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ui-accent) 18%, var(--portal-composer-fill, transparent));
+  color: var(--ui-accent);
+}
+.ss-reader-icon-btn {
+  appearance: none;
+  border: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ss-reader-icon-btn:hover {
+  background: var(--portal-surface-control-hover, var(--chrome-action-hover));
+  color: var(--ui-text-primary);
+}
+.ss-reader-icon-btn--danger:hover {
+  background: color-mix(in srgb, var(--ui-danger, var(--dt-destructive)) 10%, transparent);
+  color: var(--ui-danger, var(--dt-destructive));
 }
 .ss-reader-body {
   flex: 1;
