@@ -1,0 +1,28 @@
+# Copy this file to `plugin-catalog/study-spaces.yaml` in a PR against
+# https://github.com/NousResearch/hermes-agent and replace `<40-HEX-COMMIT-SHA>`
+# with the exact commit SHA pushed to https://github.com/whg20001/study_space_pluging.
+
+name: study-spaces
+title: Study Spaces
+repo: https://github.com/whg20001/study_space_pluging
+sha: <40-HEX-COMMIT-SHA>
+description: "Multi-session Study Spaces with shared PDF close-reading, CAS-versioned Wiki & Diff rollback, auto-digest, skill promotion, select-to-quote, Dynamic Island badge, and animated pixel companion."
+maintainer: whg20001
+tier: community
+category: desktop
+requires_hermes: ">=0.21"
+version: "0.1.0"
+readme: true
+capabilities:
+  provides_tools:
+    - study_space_get_context
+    - study_space_read_wiki
+    - study_space_read_material
+    - study_space_apply_patch
+    - study_space_trigger_digest
+  provides_hooks:
+    - pre_llm_call
+    - post_llm_call
+    - on_session_end
+  provides_middleware: []
+  requires_env: []

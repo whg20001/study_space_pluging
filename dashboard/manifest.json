@@ -1,0 +1,13 @@
+{
+  "name": "study-spaces",
+  "label": "Study Spaces",
+  "description": "Multi-session learning spaces with shared materials, PDF page preview & analysis, CAS-versioned Wiki, space @Bot, and auto-digest",
+  "icon": "BookOpen",
+  "version": "0.1.0",
+  "tab": {
+    "path": "/study-spaces",
+    "position": "after:sessions",
+    "hidden": true
+  },
+  "api": "plugin_api.py"
+}
