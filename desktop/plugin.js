@@ -402,6 +402,12 @@ var STUDY_SPACES_LOCALES = {
     matLoadingPage: "Loading page {page}\u2026",
     matPageError: "Failed to load page: {err}",
     matNoPreview: "No text or image preview available for this page.",
+    matCloseReader: "Close (Esc)",
+    matOutlineBtn: "Outline",
+    matAiToggle: "AI Close-Reading",
+    matPrevPage: "Previous page (\u2190)",
+    matNextPage: "Next page (\u2192)",
+    matOpenHint: "Click to read",
     matAiTitle: "Page AI Close-Reading",
     matAiSaveWiki: "Save to Wiki",
     matAiRun: "Analyze Page",
@@ -626,6 +632,12 @@ var STUDY_SPACES_LOCALES = {
     matLoadingPage: "\u6B63\u5728\u52A0\u8F7D\u7B2C {page} \u9875\u2026",
     matPageError: "\u9875\u9762\u52A0\u8F7D\u5931\u8D25\uFF1A{err}",
     matNoPreview: "\u8BE5\u9875\u6CA1\u6709\u53EF\u9884\u89C8\u7684\u6587\u672C\u6216\u56FE\u50CF\u3002",
+    matCloseReader: "\u5173\u95ED (Esc)",
+    matOutlineBtn: "\u76EE\u5F55",
+    matAiToggle: "AI \u7CBE\u8BFB",
+    matPrevPage: "\u4E0A\u4E00\u9875 (\u2190)",
+    matNextPage: "\u4E0B\u4E00\u9875 (\u2192)",
+    matOpenHint: "\u70B9\u51FB\u9605\u8BFB\u539F\u6587",
     matAiTitle: "\u5355\u9875 AI \u7CBE\u8BFB",
     matAiSaveWiki: "\u540C\u65F6\u5199\u5165 Wiki",
     matAiRun: "AI \u7CBE\u8BFB\u672C\u9875",
@@ -1555,7 +1567,7 @@ function SpaceBotTab({
 // src/components/SpaceMaterialsTab.tsx
 import { Button as Button4, Codicon as Codicon6, GlyphSpinner as GlyphSpinner2, host as host7, MessageTextContent as MessageTextContent2, useMutation as useMutation3, useQuery as useQuery4, useValue as useValue6 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect3, useRef as useRef3, useState as useState4 } from "react";
-import { jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
+import { Fragment, jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
 function formatBytes(n) {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -1574,6 +1586,35 @@ function kindIcon(kind) {
     default:
       return "file-text";
   }
+}
+function extractExt(name, kind) {
+  const dot = name.lastIndexOf(".");
+  if (dot > 0 && dot < name.length - 1) {
+    const ext = name.slice(dot + 1).toUpperCase();
+    if (ext.length <= 6) return ext;
+  }
+  switch (kind) {
+    case "pdf":
+      return "PDF";
+    case "image":
+      return "IMG";
+    case "markdown":
+      return "MD";
+    case "code":
+      return "CODE";
+    case "text":
+      return "TXT";
+    default:
+      return "FILE";
+  }
+}
+function displayBookTitle(material) {
+  const name = material.original_name;
+  if (material.kind === "pdf" || material.kind === "markdown" || material.kind === "text") {
+    const stripped = name.replace(/\.(pdf|md|markdown|txt)$/i, "");
+    if (stripped.trim()) return stripped;
+  }
+  return name;
 }
 function UploadMaterialModal({ uploading, onClose, onUpload }) {
   const t2 = useT();
@@ -1718,84 +1759,120 @@ function UploadMaterialModal({ uploading, onClose, onUpload }) {
     }
   );
 }
-function SpaceMaterialsTab({
-  spaceId,
-  materials,
-  uploadModalOpen = false,
-  onCloseUploadModal
-}) {
+function MaterialBookCard({ spaceId, scope, material, onOpen, onDelete }) {
   const t2 = useT();
-  const scope = useStudyScope();
-  const focusedTarget = useValue6($focusedMaterialTarget);
-  const [selectedId, setSelectedId] = useState4(materials[0]?.material_id ?? null);
-  const [page, setPage] = useState4(1);
+  const hasVisualCover = material.kind === "pdf" || material.kind === "image";
+  const coverQuery = useQuery4({
+    queryKey: studyKeys.materialPage(scope, spaceId, material.material_id, 1),
+    queryFn: () => getMaterialPage(spaceId, material.material_id, 1),
+    enabled: hasVisualCover,
+    staleTime: 5 * 6e4
+  });
+  const coverUrl = coverQuery.data?.data_url ?? null;
+  const ext = extractExt(material.original_name, material.kind);
+  const title = displayBookTitle(material);
+  const badgeText = material.kind === "pdf" && material.page_count ? t2("matPages", { n: material.page_count }) : ext;
+  const metaText = material.kind === "pdf" && material.page_count ? `${ext} \xB7 ${t2("matPages", { n: material.page_count })} \xB7 ${formatBytes(material.size_bytes)}` : `${ext} \xB7 ${formatBytes(material.size_bytes)}`;
+  return /* @__PURE__ */ jsxs6(
+    "div",
+    {
+      className: "ss-book-card",
+      role: "button",
+      tabIndex: 0,
+      title: `${material.original_name} \u2014 ${t2("matOpenHint")}`,
+      onClick: () => onOpen(material),
+      onKeyDown: (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(material);
+        }
+      },
+      children: [
+        /* @__PURE__ */ jsxs6("div", { className: "ss-book-cover", children: [
+          coverUrl ? /* @__PURE__ */ jsx7(
+            "img",
+            {
+              className: `ss-book-cover-img${material.kind === "pdf" ? " ss-book-cover-img--pdf" : ""}`,
+              src: coverUrl,
+              alt: material.original_name,
+              loading: "lazy"
+            }
+          ) : /* @__PURE__ */ jsxs6("div", { className: `ss-book-cover-doc ss-book-cover-doc--${material.kind}`, children: [
+            /* @__PURE__ */ jsxs6("div", { className: "ss-book-cover-doc-top", children: [
+              /* @__PURE__ */ jsx7("span", { className: "ss-book-cover-ext", children: ext }),
+              /* @__PURE__ */ jsx7(Codicon6, { name: kindIcon(material.kind), size: "0.9rem" })
+            ] }),
+            hasVisualCover && coverQuery.isLoading ? /* @__PURE__ */ jsx7("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flex: 1, gap: 6 }, children: /* @__PURE__ */ jsx7(GlyphSpinner2, {}) }) : /* @__PURE__ */ jsx7("div", { className: "ss-book-cover-name", children: title }),
+            /* @__PURE__ */ jsx7("div", { className: "ss-book-cover-excerpt", children: material.summary || formatBytes(material.size_bytes) })
+          ] }),
+          /* @__PURE__ */ jsx7(
+            "button",
+            {
+              className: "ss-book-del-btn",
+              title: t2("pageDelete"),
+              onClick: (e) => {
+                e.stopPropagation();
+                onDelete(material);
+              },
+              type: "button",
+              children: /* @__PURE__ */ jsx7(Codicon6, { name: "trash", size: "0.78rem" })
+            }
+          ),
+          /* @__PURE__ */ jsx7("span", { className: "ss-book-badge", children: badgeText })
+        ] }),
+        /* @__PURE__ */ jsxs6("div", { className: "ss-book-info", children: [
+          /* @__PURE__ */ jsx7("div", { className: "ss-book-title", title: material.original_name, children: title }),
+          /* @__PURE__ */ jsx7("div", { className: "ss-book-meta", children: metaText })
+        ] })
+      ]
+    }
+  );
+}
+function MaterialReaderModal({ spaceId, scope, material, initialPage, onClose, onDelete }) {
+  const t2 = useT();
+  const maxPages = Math.max(1, material.page_count ?? 1);
+  const [page, setPage] = useState4(Math.max(1, Math.min(maxPages, initialPage)));
   const [viewMode, setViewMode] = useState4("preview");
+  const [showOutline, setShowOutline] = useState4(false);
+  const [showAiPanel, setShowAiPanel] = useState4(false);
   const [saveAnalysisToWiki, setSaveAnalysisToWiki] = useState4(false);
   const [customPrompt, setCustomPrompt] = useState4("");
   const [analysisText, setAnalysisText] = useState4(null);
-  const [batchUploading, setBatchUploading] = useState4(false);
   useEffect3(() => {
-    if (focusedTarget && materials.some((m) => m.material_id === focusedTarget.materialId)) {
-      setSelectedId(focusedTarget.materialId);
-      setPage(focusedTarget.page);
-      $focusedMaterialTarget.set(null);
-    }
-  }, [focusedTarget, materials]);
+    setPage(Math.max(1, Math.min(maxPages, initialPage)));
+    setViewMode("preview");
+    setShowOutline(false);
+  }, [material.material_id, initialPage, maxPages]);
   useEffect3(() => {
-    if (selectedId && !materials.some((m) => m.material_id === selectedId)) {
-      setSelectedId(materials[0]?.material_id ?? null);
-      setPage(1);
-    } else if (!selectedId && materials.length > 0) {
-      setSelectedId(materials[0].material_id);
-      setPage(1);
-    }
-  }, [materials, selectedId]);
-  const activeMat = materials.find((m) => m.material_id === selectedId) ?? null;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      const tag = (document.activeElement?.tagName || "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || maxPages <= 1) return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setPage((p) => Math.max(1, p - 1));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setPage((p) => Math.min(maxPages, p + 1));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [maxPages, onClose]);
   const pageQuery = useQuery4({
-    queryKey: studyKeys.materialPage(scope, spaceId, activeMat?.material_id ?? "", page),
-    queryFn: () => getMaterialPage(spaceId, activeMat.material_id, page),
-    enabled: Boolean(activeMat)
+    queryKey: studyKeys.materialPage(scope, spaceId, material.material_id, page),
+    queryFn: () => getMaterialPage(spaceId, material.material_id, page),
+    staleTime: 5 * 6e4
   });
   useEffect3(() => {
     setAnalysisText(pageQuery.data?.cached_analysis ?? null);
-  }, [pageQuery.data?.cached_analysis, activeMat?.material_id, page]);
-  const uploadMut = useMutation3({
-    mutationFn: async (file) => {
-      setSpaceUploading(spaceId, true);
-      try {
-        return await uploadMaterial(spaceId, file);
-      } finally {
-        setSpaceUploading(spaceId, false);
-      }
-    },
-    onSuccess: async (res) => {
-      await invalidateStudySpace(spaceId);
-      setSelectedId(res.material.material_id);
-      setPage(1);
-      host7.notify({ kind: "success", message: t2("matUploaded", { name: res.material.original_name }) });
-    },
-    onError: (err) => host7.notifyError(err, t2("matUploadFail"))
-  });
-  const handleBatchUpload = async (files) => {
-    setBatchUploading(true);
-    try {
-      for (const f of files) {
-        await uploadMut.mutateAsync(f);
-      }
-    } finally {
-      setBatchUploading(false);
-    }
-  };
-  const deleteMut = useMutation3({
-    mutationFn: (matId) => deleteMaterial(spaceId, matId),
-    onSuccess: async () => {
-      await invalidateStudySpace(spaceId);
-      host7.notify({ kind: "info", message: t2("matDeleted") });
-    },
-    onError: (err) => host7.notifyError(err, t2("matDeleteFail"))
-  });
+  }, [pageQuery.data?.cached_analysis, material.material_id, page]);
   const analyzeMut = useMutation3({
-    mutationFn: (opts) => analyzeMaterialPage(spaceId, activeMat.material_id, page, {
+    mutationFn: (opts) => analyzeMaterialPage(spaceId, material.material_id, page, {
       force: opts.force,
       prompt: customPrompt.trim() || void 0,
       save_to_wiki: saveAnalysisToWiki
@@ -1812,13 +1889,13 @@ function SpaceMaterialsTab({
     onError: (err) => host7.notifyError(err, t2("matAiFail"))
   });
   const quotePageTo = (target) => {
-    if (!activeMat || !pageQuery.data) return;
-    const snippet = (pageQuery.data.text || activeMat.summary || activeMat.original_name).trim().slice(0, 1200);
+    if (!pageQuery.data) return;
+    const snippet = (pageQuery.data.text || material.summary || material.original_name).trim().slice(0, 1200);
     const payload = {
       text: `${pageQuery.data.anchor}
 ${snippet}`,
-      source_label: `${activeMat.original_name} p.${page}`,
-      material_id: activeMat.material_id,
+      source_label: `${material.original_name} p.${page}`,
+      material_id: material.material_id,
       page
     };
     if (target === "main") {
@@ -1829,159 +1906,284 @@ ${snippet}`,
     } else {
       addBotQuote(payload);
       $rightPaneTab.set("bot");
+      onClose();
     }
   };
-  const maxPages = Math.max(1, activeMat?.page_count ?? 1);
-  return /* @__PURE__ */ jsxs6("div", { className: "ss-root", style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 10, padding: 14 }, children: [
-    materials.length === 0 ? /* @__PURE__ */ jsx7("div", { className: "ss-box ss-muted", style: { textAlign: "center", padding: 28 }, children: t2("matEmpty") }) : /* @__PURE__ */ jsx7("div", { style: { display: "flex", flexDirection: "column", gap: 4, maxHeight: 160, overflowY: "auto", flexShrink: 0 }, children: materials.map((m) => {
-      const active = m.material_id === activeMat?.material_id;
-      return /* @__PURE__ */ jsxs6(
-        "div",
-        {
-          className: `ss-row${active ? " ss-row--active" : ""}`,
-          onClick: () => {
-            setSelectedId(m.material_id);
-            setPage(1);
-          },
-          children: [
-            /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: 7, minWidth: 0, flex: 1 }, children: [
-              /* @__PURE__ */ jsx7(Codicon6, { name: kindIcon(m.kind), size: "0.9rem" }),
-              /* @__PURE__ */ jsx7("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: active ? 600 : 400 }, children: m.original_name })
-            ] }),
-            /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }, children: [
-              /* @__PURE__ */ jsxs6("span", { className: "ss-pill", children: [
-                m.page_count ? t2("matPages", { n: m.page_count }) : m.kind,
-                " \xB7 ",
-                formatBytes(m.size_bytes)
-              ] }),
-              /* @__PURE__ */ jsx7(
-                Button4,
-                {
-                  size: "xs",
-                  variant: "ghost",
-                  title: t2("pageDelete"),
-                  onClick: (e) => {
-                    e.stopPropagation();
-                    if (window.confirm(t2("matDeleteConfirm", { name: m.original_name }))) {
-                      deleteMut.mutate(m.material_id);
-                    }
-                  },
-                  type: "button",
-                  children: /* @__PURE__ */ jsx7(Codicon6, { name: "trash", size: "0.8rem" })
-                }
-              )
-            ] })
-          ]
-        },
-        m.material_id
-      );
-    }) }),
-    activeMat && /* @__PURE__ */ jsxs6("div", { className: "ss-scroll", style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
-      /* @__PURE__ */ jsxs6("div", { className: "ss-box", style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
-        /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
-            /* @__PURE__ */ jsx7(Button4, { size: "xs", variant: "outline", disabled: page <= 1, onClick: () => setPage((p) => Math.max(1, p - 1)), type: "button", children: /* @__PURE__ */ jsx7(Codicon6, { name: "chevron-left", size: "0.8rem" }) }),
-            /* @__PURE__ */ jsx7("span", { className: "ss-pill", children: t2("matPageCounter", { page, max: maxPages }) }),
-            /* @__PURE__ */ jsx7(
-              Button4,
-              {
-                size: "xs",
-                variant: "outline",
-                disabled: page >= maxPages,
-                onClick: () => setPage((p) => Math.min(maxPages, p + 1)),
-                type: "button",
-                children: /* @__PURE__ */ jsx7(Codicon6, { name: "chevron-right", size: "0.8rem" })
-              }
-            ),
-            activeMat.kind === "pdf" && /* @__PURE__ */ jsx7(
-              Button4,
-              {
-                size: "xs",
-                variant: "ghost",
-                onClick: () => setViewMode((m) => m === "preview" ? "text" : "preview"),
-                type: "button",
-                children: viewMode === "preview" ? t2("matShowText") : t2("matShowRender")
-              }
-            )
-          ] }),
-          /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
-            /* @__PURE__ */ jsxs6(Button4, { size: "xs", variant: "secondary", onClick: () => quotePageTo("main"), type: "button", children: [
-              /* @__PURE__ */ jsx7(Codicon6, { name: "quote", size: "0.75rem" }),
-              t2("matQuoteMain")
-            ] }),
-            /* @__PURE__ */ jsxs6(Button4, { size: "xs", variant: "secondary", onClick: () => quotePageTo("bot"), type: "button", children: [
-              /* @__PURE__ */ jsx7(Codicon6, { name: "comment-discussion", size: "0.75rem" }),
-              t2("matQuoteBot")
-            ] })
-          ] })
+  const hasOutline = Boolean(material.outline && material.outline.length > 0);
+  return /* @__PURE__ */ jsx7("div", { className: "ss-reader-backdrop", onClick: onClose, children: /* @__PURE__ */ jsxs6("div", { className: "ss-reader-modal", onClick: (e) => e.stopPropagation(), children: [
+    /* @__PURE__ */ jsxs6("div", { className: "ss-reader-header", children: [
+      /* @__PURE__ */ jsxs6("div", { className: "ss-reader-head-left", children: [
+        /* @__PURE__ */ jsx7(Codicon6, { name: kindIcon(material.kind), size: "0.95rem" }),
+        /* @__PURE__ */ jsx7("span", { className: "ss-reader-head-title", title: material.original_name, children: material.original_name }),
+        /* @__PURE__ */ jsxs6("span", { className: "ss-pill", style: { flexShrink: 0 }, children: [
+          material.page_count ? t2("matPages", { n: material.page_count }) : material.kind,
+          " \xB7 ",
+          formatBytes(material.size_bytes)
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs6("div", { className: "ss-reader-head-controls", children: [
+        maxPages > 1 && /* @__PURE__ */ jsxs6(Fragment, { children: [
+          /* @__PURE__ */ jsx7(
+            Button4,
+            {
+              size: "xs",
+              variant: "outline",
+              title: t2("matPrevPage"),
+              disabled: page <= 1,
+              onClick: () => setPage((p) => Math.max(1, p - 1)),
+              type: "button",
+              children: /* @__PURE__ */ jsx7(Codicon6, { name: "chevron-left", size: "0.8rem" })
+            }
+          ),
+          /* @__PURE__ */ jsx7("span", { className: "ss-pill", children: t2("matPageCounter", { page, max: maxPages }) }),
+          /* @__PURE__ */ jsx7(
+            Button4,
+            {
+              size: "xs",
+              variant: "outline",
+              title: t2("matNextPage"),
+              disabled: page >= maxPages,
+              onClick: () => setPage((p) => Math.min(maxPages, p + 1)),
+              type: "button",
+              children: /* @__PURE__ */ jsx7(Codicon6, { name: "chevron-right", size: "0.8rem" })
+            }
+          )
         ] }),
-        activeMat.outline && activeMat.outline.length > 0 && /* @__PURE__ */ jsxs6("details", { children: [
-          /* @__PURE__ */ jsx7("summary", { className: "ss-subtle", style: { cursor: "pointer" }, children: t2("matOutlineTitle", { n: activeMat.outline.length }) }),
-          /* @__PURE__ */ jsx7("div", { style: { display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }, children: activeMat.outline.slice(0, 24).map((item, idx) => /* @__PURE__ */ jsxs6(
+        material.kind === "pdf" && /* @__PURE__ */ jsx7(
+          Button4,
+          {
+            size: "xs",
+            variant: "ghost",
+            onClick: () => setViewMode((m) => m === "preview" ? "text" : "preview"),
+            type: "button",
+            children: viewMode === "preview" ? t2("matShowText") : t2("matShowRender")
+          }
+        ),
+        hasOutline && /* @__PURE__ */ jsxs6(
+          Button4,
+          {
+            size: "xs",
+            variant: showOutline ? "secondary" : "ghost",
+            onClick: () => setShowOutline((v) => !v),
+            type: "button",
+            children: [
+              /* @__PURE__ */ jsx7(Codicon6, { name: "book", size: "0.78rem" }),
+              t2("matOutlineBtn"),
+              " (",
+              material.outline.length,
+              ")"
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsxs6(Button4, { size: "xs", variant: "secondary", disabled: !pageQuery.data, onClick: () => quotePageTo("main"), type: "button", children: [
+          /* @__PURE__ */ jsx7(Codicon6, { name: "quote", size: "0.75rem" }),
+          t2("matQuoteMain")
+        ] }),
+        /* @__PURE__ */ jsxs6(Button4, { size: "xs", variant: "secondary", disabled: !pageQuery.data, onClick: () => quotePageTo("bot"), type: "button", children: [
+          /* @__PURE__ */ jsx7(Codicon6, { name: "comment-discussion", size: "0.75rem" }),
+          t2("matQuoteBot")
+        ] }),
+        /* @__PURE__ */ jsxs6(
+          Button4,
+          {
+            size: "xs",
+            variant: showAiPanel || analysisText ? "secondary" : "ghost",
+            onClick: () => setShowAiPanel((v) => !v),
+            type: "button",
+            children: [
+              /* @__PURE__ */ jsx7(Codicon6, { name: "sparkle", size: "0.78rem" }),
+              t2("matAiToggle")
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsx7(
+          Button4,
+          {
+            size: "xs",
+            variant: "ghost",
+            title: t2("pageDelete"),
+            onClick: () => onDelete(material),
+            type: "button",
+            children: /* @__PURE__ */ jsx7(Codicon6, { name: "trash", size: "0.8rem" })
+          }
+        ),
+        /* @__PURE__ */ jsx7(Button4, { size: "xs", variant: "ghost", title: t2("matCloseReader"), onClick: onClose, type: "button", children: /* @__PURE__ */ jsx7(Codicon6, { name: "close", size: "0.95rem" }) })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxs6("div", { className: "ss-reader-body", children: [
+      showOutline && hasOutline && /* @__PURE__ */ jsxs6("div", { className: "ss-reader-outline", children: [
+        /* @__PURE__ */ jsx7("div", { className: "ss-subtle", style: { padding: "4px 8px 6px", fontWeight: 600 }, children: t2("matOutlineTitle", { n: material.outline.length }) }),
+        material.outline.map((item, idx) => {
+          const targetPage = Math.max(1, Math.min(maxPages, item.page || 1));
+          const isCurrent = targetPage === page;
+          const indent = Math.max(0, Math.min(3, (item.level || 1) - 1)) * 10;
+          return /* @__PURE__ */ jsxs6(
             "button",
             {
-              className: "ss-tab",
-              style: { padding: "2px 7px", fontSize: 11 },
-              onClick: () => setPage(Math.max(1, Math.min(maxPages, item.page || 1))),
+              className: `ss-reader-outline-item${isCurrent ? " ss-reader-outline-item--active" : ""}`,
+              style: { paddingLeft: 8 + indent },
+              onClick: () => setPage(targetPage),
               type: "button",
               children: [
-                "p.",
-                item.page,
-                " ",
-                item.title.slice(0, 28)
+                /* @__PURE__ */ jsx7("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }, children: item.title }),
+                /* @__PURE__ */ jsxs6("span", { className: "ss-subtle", style: { flexShrink: 0, fontSize: 10.5 }, children: [
+                  "p.",
+                  targetPage
+                ] })
               ]
             },
             `${item.title}-${idx}`
-          )) })
-        ] })
+          );
+        })
       ] }),
-      pageQuery.isLoading ? /* @__PURE__ */ jsxs6("div", { className: "ss-box", style: { display: "flex", alignItems: "center", gap: 8 }, children: [
+      /* @__PURE__ */ jsx7("div", { className: "ss-reader-stage", children: pageQuery.isLoading ? /* @__PURE__ */ jsxs6("div", { className: "ss-box", style: { display: "flex", alignItems: "center", gap: 10, marginTop: 40 }, children: [
         /* @__PURE__ */ jsx7(GlyphSpinner2, {}),
         /* @__PURE__ */ jsx7("span", { className: "ss-muted", children: t2("matLoadingPage", { page }) })
-      ] }) : pageQuery.error ? /* @__PURE__ */ jsx7("div", { className: "ss-box ss-muted", children: t2("matPageError", { err: String(pageQuery.error) }) }) : pageQuery.data ? /* @__PURE__ */ jsx7("div", { className: "ss-box", style: { display: "flex", flexDirection: "column", gap: 8 }, children: pageQuery.data.data_url && (viewMode === "preview" || activeMat.kind === "image") ? /* @__PURE__ */ jsx7("img", { className: "ss-page-img", src: pageQuery.data.data_url, alt: `${activeMat.original_name} p.${page}` }) : pageQuery.data.text ? activeMat.kind === "markdown" ? /* @__PURE__ */ jsx7(MessageTextContent2, { text: pageQuery.data.text }) : /* @__PURE__ */ jsx7("pre", { className: "ss-pre", style: { maxHeight: 360, overflowY: "auto" }, children: pageQuery.data.text }) : /* @__PURE__ */ jsx7("div", { className: "ss-muted", children: pageQuery.data.image_error || t2("matNoPreview") }) }) : null,
-      /* @__PURE__ */ jsxs6("div", { className: "ss-box", style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
-        /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsxs6("span", { style: { fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }, children: [
-            /* @__PURE__ */ jsx7(Codicon6, { name: "sparkle", size: "0.85rem" }),
-            t2("matAiTitle")
-          ] }),
-          /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
-            /* @__PURE__ */ jsxs6("label", { style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, cursor: "pointer" }, children: [
-              /* @__PURE__ */ jsx7(
-                "input",
-                {
-                  type: "checkbox",
-                  checked: saveAnalysisToWiki,
-                  onChange: (e) => setSaveAnalysisToWiki(e.target.checked)
-                }
-              ),
-              t2("matAiSaveWiki")
-            ] }),
-            /* @__PURE__ */ jsx7(
-              Button4,
-              {
-                size: "xs",
-                variant: "default",
-                disabled: analyzeMut.isPending,
-                onClick: () => analyzeMut.mutate({ force: Boolean(analysisText && customPrompt.trim()) }),
-                type: "button",
-                children: analyzeMut.isPending ? t2("matAiRunning") : analysisText ? t2("matAiRerun") : t2("matAiRun")
-              }
-            )
-          ] })
-        ] }),
-        /* @__PURE__ */ jsx7(
-          "input",
-          {
-            className: "ss-input-native",
-            placeholder: t2("matAiPromptPlaceholder"),
-            value: customPrompt,
-            onChange: (e) => setCustomPrompt(e.target.value)
-          }
-        ),
-        analysisText && /* @__PURE__ */ jsx7("div", { style: { paddingTop: 4, borderTop: "1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary))" }, children: /* @__PURE__ */ jsx7(MessageTextContent2, { text: analysisText }) })
-      ] })
+      ] }) : pageQuery.error ? /* @__PURE__ */ jsx7("div", { className: "ss-box ss-muted", style: { marginTop: 40 }, children: t2("matPageError", { err: String(pageQuery.error) }) }) : pageQuery.data ? pageQuery.data.data_url && (viewMode === "preview" || material.kind === "image") ? /* @__PURE__ */ jsx7(
+        "img",
+        {
+          className: material.kind === "image" ? "ss-reader-image-full" : "ss-reader-page-img",
+          src: pageQuery.data.data_url,
+          alt: `${material.original_name} p.${page}`
+        }
+      ) : pageQuery.data.text ? /* @__PURE__ */ jsx7("div", { className: "ss-reader-doc-sheet", children: material.kind === "markdown" ? /* @__PURE__ */ jsx7(MessageTextContent2, { text: pageQuery.data.text }) : /* @__PURE__ */ jsx7("pre", { className: "ss-pre", children: pageQuery.data.text }) }) : /* @__PURE__ */ jsx7("div", { className: "ss-box ss-muted", style: { marginTop: 40 }, children: pageQuery.data.image_error || t2("matNoPreview") }) : null })
     ] }),
+    showAiPanel && /* @__PURE__ */ jsxs6("div", { className: "ss-reader-ai-panel", children: [
+      /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsxs6("span", { style: { fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }, children: [
+          /* @__PURE__ */ jsx7(Codicon6, { name: "sparkle", size: "0.85rem" }),
+          t2("matAiTitle")
+        ] }),
+        /* @__PURE__ */ jsxs6("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
+          /* @__PURE__ */ jsxs6("label", { style: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, cursor: "pointer" }, children: [
+            /* @__PURE__ */ jsx7(
+              "input",
+              {
+                type: "checkbox",
+                checked: saveAnalysisToWiki,
+                onChange: (e) => setSaveAnalysisToWiki(e.target.checked)
+              }
+            ),
+            t2("matAiSaveWiki")
+          ] }),
+          /* @__PURE__ */ jsx7(
+            Button4,
+            {
+              size: "xs",
+              variant: "default",
+              disabled: analyzeMut.isPending,
+              onClick: () => analyzeMut.mutate({ force: Boolean(analysisText && customPrompt.trim()) }),
+              type: "button",
+              children: analyzeMut.isPending ? t2("matAiRunning") : analysisText ? t2("matAiRerun") : t2("matAiRun")
+            }
+          )
+        ] })
+      ] }),
+      /* @__PURE__ */ jsx7(
+        "input",
+        {
+          className: "ss-input-native",
+          placeholder: t2("matAiPromptPlaceholder"),
+          value: customPrompt,
+          onChange: (e) => setCustomPrompt(e.target.value)
+        }
+      ),
+      analysisText && /* @__PURE__ */ jsx7("div", { style: { paddingTop: 6, borderTop: "1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary))" }, children: /* @__PURE__ */ jsx7(MessageTextContent2, { text: analysisText }) })
+    ] })
+  ] }) });
+}
+function SpaceMaterialsTab({
+  spaceId,
+  materials,
+  uploadModalOpen = false,
+  onCloseUploadModal
+}) {
+  const t2 = useT();
+  const scope = useStudyScope();
+  const focusedTarget = useValue6($focusedMaterialTarget);
+  const [openMaterialId, setOpenMaterialId] = useState4(null);
+  const [readerInitialPage, setReaderInitialPage] = useState4(1);
+  const [batchUploading, setBatchUploading] = useState4(false);
+  useEffect3(() => {
+    if (focusedTarget && materials.some((m) => m.material_id === focusedTarget.materialId)) {
+      setOpenMaterialId(focusedTarget.materialId);
+      setReaderInitialPage(focusedTarget.page);
+      $focusedMaterialTarget.set(null);
+    }
+  }, [focusedTarget, materials]);
+  useEffect3(() => {
+    if (openMaterialId && !materials.some((m) => m.material_id === openMaterialId)) {
+      setOpenMaterialId(null);
+    }
+  }, [materials, openMaterialId]);
+  const openMat = materials.find((m) => m.material_id === openMaterialId) ?? null;
+  const uploadMut = useMutation3({
+    mutationFn: async (file) => {
+      setSpaceUploading(spaceId, true);
+      try {
+        return await uploadMaterial(spaceId, file);
+      } finally {
+        setSpaceUploading(spaceId, false);
+      }
+    },
+    onSuccess: async (res) => {
+      await invalidateStudySpace(spaceId);
+      host7.notify({ kind: "success", message: t2("matUploaded", { name: res.material.original_name }) });
+    },
+    onError: (err) => host7.notifyError(err, t2("matUploadFail"))
+  });
+  const handleBatchUpload = async (files) => {
+    setBatchUploading(true);
+    try {
+      for (const f of files) {
+        await uploadMut.mutateAsync(f);
+      }
+    } finally {
+      setBatchUploading(false);
+    }
+  };
+  const deleteMut = useMutation3({
+    mutationFn: (matId) => deleteMaterial(spaceId, matId),
+    onSuccess: async (_, deletedId) => {
+      if (openMaterialId === deletedId) {
+        setOpenMaterialId(null);
+      }
+      await invalidateStudySpace(spaceId);
+      host7.notify({ kind: "info", message: t2("matDeleted") });
+    },
+    onError: (err) => host7.notifyError(err, t2("matDeleteFail"))
+  });
+  const confirmDelete = (material) => {
+    if (window.confirm(t2("matDeleteConfirm", { name: material.original_name }))) {
+      deleteMut.mutate(material.material_id);
+    }
+  };
+  return /* @__PURE__ */ jsxs6("div", { className: "ss-root", style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }, children: [
+    materials.length === 0 ? /* @__PURE__ */ jsx7("div", { style: { padding: 14 }, children: /* @__PURE__ */ jsx7("div", { className: "ss-box ss-muted", style: { textAlign: "center", padding: 28 }, children: t2("matEmpty") }) }) : /* @__PURE__ */ jsx7("div", { className: "ss-bookshelf-wrap", children: /* @__PURE__ */ jsx7("div", { className: "ss-bookshelf", children: materials.map((m) => /* @__PURE__ */ jsx7(
+      MaterialBookCard,
+      {
+        spaceId,
+        scope,
+        material: m,
+        onOpen: (mat) => {
+          setReaderInitialPage(1);
+          setOpenMaterialId(mat.material_id);
+        },
+        onDelete: confirmDelete
+      },
+      m.material_id
+    )) }) }),
+    openMat && /* @__PURE__ */ jsx7(
+      MaterialReaderModal,
+      {
+        spaceId,
+        scope,
+        material: openMat,
+        initialPage: readerInitialPage,
+        onClose: () => setOpenMaterialId(null),
+        onDelete: confirmDelete
+      }
+    ),
     uploadModalOpen && onCloseUploadModal && /* @__PURE__ */ jsx7(
       UploadMaterialModal,
       {
@@ -2992,7 +3194,7 @@ function SpacePage() {
 // src/components/SpaceRightPane.tsx
 import { Button as Button7, Codicon as Codicon9, GlyphSpinner as GlyphSpinner5, host as host10, useMutation as useMutation6, useQuery as useQuery7, useValue as useValue9 } from "@hermes/plugin-sdk";
 import { useState as useState7 } from "react";
-import { Fragment, jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
+import { Fragment as Fragment2, jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
 function SpaceRightPane() {
   const t2 = useT();
   const scope = useStudyScope();
@@ -3041,7 +3243,7 @@ function SpaceRightPane() {
       /* @__PURE__ */ jsxs9("div", { className: "ss-box", style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
         /* @__PURE__ */ jsx10("div", { style: { fontWeight: 600 }, children: focusedSessionId ? t2("unboundTitleChat") : t2("unboundTitleIdle") }),
         /* @__PURE__ */ jsx10("div", { className: "ss-muted", children: t2("unboundDesc") }),
-        spaces.length > 0 ? /* @__PURE__ */ jsxs9(Fragment, { children: [
+        spaces.length > 0 ? /* @__PURE__ */ jsxs9(Fragment2, { children: [
           /* @__PURE__ */ jsx10(
             "select",
             {
@@ -3980,6 +4182,402 @@ var PLUGIN_CSS = `
 .ss-upload-cta-btn:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* Bookshelf grid for Materials tab */
+.ss-bookshelf-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px 22px 32px;
+}
+.ss-bookshelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 28px 22px;
+  align-items: start;
+}
+.ss-book-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  cursor: pointer;
+  outline: none;
+}
+.ss-book-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card)));
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  box-shadow:
+    0 4px 12px color-mix(in srgb, var(--ui-text-primary) 9%, transparent),
+    0 1px 2px color-mix(in srgb, var(--ui-text-primary) 5%, transparent);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.16s ease;
+}
+.ss-book-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ui-text-primary) 11%, transparent) 0%,
+    transparent 4.5%,
+    color-mix(in srgb, var(--portal-composer-fill, var(--ui-bg-primary)) 26%, transparent) 6.5%,
+    transparent 11%
+  );
+  border-radius: inherit;
+}
+.ss-book-card:hover .ss-book-cover,
+.ss-book-card:focus-visible .ss-book-cover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--portal-stroke-hairline, var(--ui-stroke-secondary)));
+  box-shadow:
+    0 12px 24px color-mix(in srgb, var(--ui-text-primary) 14%, transparent),
+    0 2px 6px color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
+}
+.ss-book-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  background: var(--portal-composer-fill, var(--ui-bg-primary));
+}
+.ss-book-cover-img--pdf {
+  object-position: top center;
+}
+.ss-book-cover-doc {
+  width: 100%;
+  height: 100%;
+  padding: 14px 13px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ui-accent) 12%, var(--portal-composer-fill, var(--ui-bg-elevated))) 0%,
+    var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card))) 55%,
+    color-mix(in srgb, var(--ui-text-primary) 4%, var(--portal-composer-fill, var(--ui-bg-elevated))) 100%
+  );
+}
+.ss-book-cover-doc--pdf {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ui-status-warning, var(--ui-orange)) 14%, var(--portal-composer-fill, var(--ui-bg-elevated))) 0%,
+    var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card))) 60%
+  );
+}
+.ss-book-cover-doc--code {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ui-success, var(--ui-green)) 13%, var(--portal-composer-fill, var(--ui-bg-elevated))) 0%,
+    var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card))) 60%
+  );
+}
+.ss-book-cover-doc--markdown {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ui-accent) 16%, var(--portal-composer-fill, var(--ui-bg-elevated))) 0%,
+    var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card))) 62%
+  );
+}
+.ss-book-cover-doc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ss-book-cover-ext {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ui-text-primary) 8%, transparent);
+  color: var(--ui-text-secondary);
+}
+.ss-book-cover-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ui-text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.ss-book-cover-excerpt {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--ui-text-tertiary);
+  border-top: 1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  padding-top: 7px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.ss-book-del-btn {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  background: color-mix(in srgb, var(--portal-composer-fill, var(--ui-bg-elevated)) 90%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ui-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.14s ease, transform 0.14s ease, color 0.12s ease, background 0.12s ease;
+}
+.ss-book-card:hover .ss-book-del-btn,
+.ss-book-card:focus-within .ss-book-del-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+.ss-book-del-btn:hover {
+  color: var(--ui-danger, var(--dt-destructive));
+  background: var(--portal-composer-fill, var(--ui-bg-elevated));
+}
+.ss-book-badge {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+  z-index: 1;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--portal-composer-fill, var(--ui-bg-elevated)) 88%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  color: var(--ui-text-secondary);
+  pointer-events: none;
+}
+.ss-book-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 1px;
+}
+.ss-book-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.38;
+  color: var(--ui-text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.ss-book-meta {
+  font-size: 11px;
+  color: var(--ui-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Original Content Reader Modal Overlay */
+@keyframes ss-reader-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ss-reader-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.ss-reader-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: var(--portal-surface-scrim, color-mix(in srgb, var(--ui-text-primary) 42%, transparent));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: ss-reader-fade 0.14s ease-out;
+}
+.ss-reader-modal {
+  width: min(1080px, calc(100vw - 40px));
+  height: min(88vh, 920px);
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  border: 1px solid var(--portal-stroke-floating-menu, var(--ui-stroke-secondary));
+  border-radius: 18px;
+  box-shadow: 0 22px 60px color-mix(in srgb, var(--ui-text-primary) 24%, transparent);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: ss-reader-scale 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ss-reader-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.ss-reader-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.ss-reader-head-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-reader-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.ss-reader-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.ss-reader-outline {
+  width: 240px;
+  min-width: 200px;
+  max-width: 280px;
+  border-right: 1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  background: color-mix(in srgb, var(--portal-surface-control, var(--ui-bg-secondary)) 45%, var(--portal-composer-fill, transparent));
+  overflow-y: auto;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.ss-reader-outline-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  text-align: left;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ss-reader-outline-item:hover {
+  background: var(--portal-surface-control-hover, var(--chrome-action-hover));
+  color: var(--ui-text-primary);
+}
+.ss-reader-outline-item--active {
+  background: var(--portal-composer-fill, var(--ui-bg-elevated));
+  color: var(--ui-text-primary);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+}
+.ss-reader-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+  background: color-mix(in srgb, var(--portal-surface-control, var(--ui-bg-secondary)) 35%, var(--portal-composer-fill, transparent));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.ss-reader-page-img {
+  max-width: 820px;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  background: var(--portal-composer-fill, var(--ui-bg-primary));
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--ui-text-primary) 10%, transparent);
+  display: block;
+}
+.ss-reader-image-full {
+  max-width: 100%;
+  max-height: 74vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--ui-text-primary) 10%, transparent);
+  display: block;
+}
+.ss-reader-doc-sheet {
+  width: 100%;
+  max-width: 840px;
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card)));
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  border-radius: 12px;
+  padding: 22px 26px;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
+}
+.ss-reader-ai-panel {
+  border-top: 1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  padding: 12px 16px;
+  max-height: 40%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .ss-field {
   display: flex;

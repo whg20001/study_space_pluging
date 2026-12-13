@@ -41,6 +41,37 @@ function kindIcon(kind: StudyMaterial['kind']): string {
   }
 }
 
+function extractExt(name: string, kind: StudyMaterial['kind']): string {
+  const dot = name.lastIndexOf('.')
+  if (dot > 0 && dot < name.length - 1) {
+    const ext = name.slice(dot + 1).toUpperCase()
+    if (ext.length <= 6) return ext
+  }
+  switch (kind) {
+    case 'pdf':
+      return 'PDF'
+    case 'image':
+      return 'IMG'
+    case 'markdown':
+      return 'MD'
+    case 'code':
+      return 'CODE'
+    case 'text':
+      return 'TXT'
+    default:
+      return 'FILE'
+  }
+}
+
+function displayBookTitle(material: StudyMaterial): string {
+  const name = material.original_name
+  if (material.kind === 'pdf' || material.kind === 'markdown' || material.kind === 'text') {
+    const stripped = name.replace(/\.(pdf|md|markdown|txt)$/i, '')
+    if (stripped.trim()) return stripped
+  }
+  return name
+}
+
 interface UploadModalProps {
   uploading: boolean
   onClose: () => void
@@ -194,95 +225,162 @@ function UploadMaterialModal({ uploading, onClose, onUpload }: UploadModalProps)
   )
 }
 
-export function SpaceMaterialsTab({
-  spaceId,
-  materials,
-  uploadModalOpen = false,
-  onCloseUploadModal,
-}: Props) {
-  const t = useT()
-  const scope = useStudyScope()
-  const focusedTarget = useValue($focusedMaterialTarget)
+interface BookCardProps {
+  spaceId: string
+  scope: string
+  material: StudyMaterial
+  onOpen: (material: StudyMaterial) => void
+  onDelete: (material: StudyMaterial) => void
+}
 
-  const [selectedId, setSelectedId] = useState<string | null>(materials[0]?.material_id ?? null)
-  const [page, setPage] = useState(1)
+function MaterialBookCard({ spaceId, scope, material, onOpen, onDelete }: BookCardProps) {
+  const t = useT()
+  const hasVisualCover = material.kind === 'pdf' || material.kind === 'image'
+
+  const coverQuery = useQuery({
+    queryKey: studyKeys.materialPage(scope, spaceId, material.material_id, 1),
+    queryFn: () => getMaterialPage(spaceId, material.material_id, 1),
+    enabled: hasVisualCover,
+    staleTime: 5 * 60_000,
+  })
+
+  const coverUrl = coverQuery.data?.data_url ?? null
+  const ext = extractExt(material.original_name, material.kind)
+  const title = displayBookTitle(material)
+  const badgeText = material.kind === 'pdf' && material.page_count ? t('matPages', { n: material.page_count }) : ext
+  const metaText =
+    material.kind === 'pdf' && material.page_count
+      ? `${ext} · ${t('matPages', { n: material.page_count })} · ${formatBytes(material.size_bytes)}`
+      : `${ext} · ${formatBytes(material.size_bytes)}`
+
+  return (
+    <div
+      className="ss-book-card"
+      role="button"
+      tabIndex={0}
+      title={`${material.original_name} — ${t('matOpenHint')}`}
+      onClick={() => onOpen(material)}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onOpen(material)
+        }
+      }}
+    >
+      <div className="ss-book-cover">
+        {coverUrl ? (
+          <img
+            className={`ss-book-cover-img${material.kind === 'pdf' ? ' ss-book-cover-img--pdf' : ''}`}
+            src={coverUrl}
+            alt={material.original_name}
+            loading="lazy"
+          />
+        ) : (
+          <div className={`ss-book-cover-doc ss-book-cover-doc--${material.kind}`}>
+            <div className="ss-book-cover-doc-top">
+              <span className="ss-book-cover-ext">{ext}</span>
+              <Codicon name={kindIcon(material.kind)} size="0.9rem" />
+            </div>
+
+            {hasVisualCover && coverQuery.isLoading ? (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 6 }}>
+                <GlyphSpinner />
+              </div>
+            ) : (
+              <div className="ss-book-cover-name">{title}</div>
+            )}
+
+            <div className="ss-book-cover-excerpt">
+              {material.summary || formatBytes(material.size_bytes)}
+            </div>
+          </div>
+        )}
+
+        <button
+          className="ss-book-del-btn"
+          title={t('pageDelete')}
+          onClick={e => {
+            e.stopPropagation()
+            onDelete(material)
+          }}
+          type="button"
+        >
+          <Codicon name="trash" size="0.78rem" />
+        </button>
+
+        <span className="ss-book-badge">{badgeText}</span>
+      </div>
+
+      <div className="ss-book-info">
+        <div className="ss-book-title" title={material.original_name}>
+          {title}
+        </div>
+        <div className="ss-book-meta">{metaText}</div>
+      </div>
+    </div>
+  )
+}
+
+interface ReaderModalProps {
+  spaceId: string
+  scope: string
+  material: StudyMaterial
+  initialPage: number
+  onClose: () => void
+  onDelete: (material: StudyMaterial) => void
+}
+
+function MaterialReaderModal({ spaceId, scope, material, initialPage, onClose, onDelete }: ReaderModalProps) {
+  const t = useT()
+  const maxPages = Math.max(1, material.page_count ?? 1)
+  const [page, setPage] = useState(Math.max(1, Math.min(maxPages, initialPage)))
   const [viewMode, setViewMode] = useState<'preview' | 'text'>('preview')
+  const [showOutline, setShowOutline] = useState(false)
+  const [showAiPanel, setShowAiPanel] = useState(false)
   const [saveAnalysisToWiki, setSaveAnalysisToWiki] = useState(false)
   const [customPrompt, setCustomPrompt] = useState('')
   const [analysisText, setAnalysisText] = useState<string | null>(null)
-  const [batchUploading, setBatchUploading] = useState(false)
 
   useEffect(() => {
-    if (focusedTarget && materials.some(m => m.material_id === focusedTarget.materialId)) {
-      setSelectedId(focusedTarget.materialId)
-      setPage(focusedTarget.page)
-      $focusedMaterialTarget.set(null)
-    }
-  }, [focusedTarget, materials])
+    setPage(Math.max(1, Math.min(maxPages, initialPage)))
+    setViewMode('preview')
+    setShowOutline(false)
+  }, [material.material_id, initialPage, maxPages])
 
   useEffect(() => {
-    if (selectedId && !materials.some(m => m.material_id === selectedId)) {
-      setSelectedId(materials[0]?.material_id ?? null)
-      setPage(1)
-    } else if (!selectedId && materials.length > 0) {
-      setSelectedId(materials[0].material_id)
-      setPage(1)
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onClose()
+        return
+      }
+      const tag = (document.activeElement?.tagName || '').toUpperCase()
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || maxPages <= 1) return
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        setPage(p => Math.max(1, p - 1))
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        setPage(p => Math.min(maxPages, p + 1))
+      }
     }
-  }, [materials, selectedId])
-
-  const activeMat = materials.find(m => m.material_id === selectedId) ?? null
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [maxPages, onClose])
 
   const pageQuery = useQuery({
-    queryKey: studyKeys.materialPage(scope, spaceId, activeMat?.material_id ?? '', page),
-    queryFn: () => getMaterialPage(spaceId, activeMat!.material_id, page),
-    enabled: Boolean(activeMat),
+    queryKey: studyKeys.materialPage(scope, spaceId, material.material_id, page),
+    queryFn: () => getMaterialPage(spaceId, material.material_id, page),
+    staleTime: 5 * 60_000,
   })
 
   useEffect(() => {
     setAnalysisText(pageQuery.data?.cached_analysis ?? null)
-  }, [pageQuery.data?.cached_analysis, activeMat?.material_id, page])
-
-  const uploadMut = useMutation({
-    mutationFn: async (file: File) => {
-      setSpaceUploading(spaceId, true)
-      try {
-        return await uploadMaterial(spaceId, file)
-      } finally {
-        setSpaceUploading(spaceId, false)
-      }
-    },
-    onSuccess: async res => {
-      await invalidateStudySpace(spaceId)
-      setSelectedId(res.material.material_id)
-      setPage(1)
-      host.notify({ kind: 'success', message: t('matUploaded', { name: res.material.original_name }) })
-    },
-    onError: err => host.notifyError(err, t('matUploadFail')),
-  })
-
-  const handleBatchUpload = async (files: File[]) => {
-    setBatchUploading(true)
-    try {
-      for (const f of files) {
-        await uploadMut.mutateAsync(f)
-      }
-    } finally {
-      setBatchUploading(false)
-    }
-  }
-
-  const deleteMut = useMutation({
-    mutationFn: (matId: string) => deleteMaterial(spaceId, matId),
-    onSuccess: async () => {
-      await invalidateStudySpace(spaceId)
-      host.notify({ kind: 'info', message: t('matDeleted') })
-    },
-    onError: err => host.notifyError(err, t('matDeleteFail')),
-  })
+  }, [pageQuery.data?.cached_analysis, material.material_id, page])
 
   const analyzeMut = useMutation({
     mutationFn: (opts: { force?: boolean }) =>
-      analyzeMaterialPage(spaceId, activeMat!.material_id, page, {
+      analyzeMaterialPage(spaceId, material.material_id, page, {
         force: opts.force,
         prompt: customPrompt.trim() || undefined,
         save_to_wiki: saveAnalysisToWiki,
@@ -300,12 +398,12 @@ export function SpaceMaterialsTab({
   })
 
   const quotePageTo = (target: 'main' | 'bot') => {
-    if (!activeMat || !pageQuery.data) return
-    const snippet = (pageQuery.data.text || activeMat.summary || activeMat.original_name).trim().slice(0, 1200)
+    if (!pageQuery.data) return
+    const snippet = (pageQuery.data.text || material.summary || material.original_name).trim().slice(0, 1200)
     const payload = {
       text: `${pageQuery.data.anchor}\n${snippet}`,
-      source_label: `${activeMat.original_name} p.${page}`,
-      material_id: activeMat.material_id,
+      source_label: `${material.original_name} p.${page}`,
+      material_id: material.material_id,
       page,
     }
     if (target === 'main') {
@@ -316,151 +414,174 @@ export function SpaceMaterialsTab({
     } else {
       addBotQuote(payload)
       $rightPaneTab.set('bot')
+      onClose()
     }
   }
 
-  const maxPages = Math.max(1, activeMat?.page_count ?? 1)
+  const hasOutline = Boolean(material.outline && material.outline.length > 0)
 
   return (
-    <div className="ss-root" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 10, padding: 14 }}>
-      {materials.length === 0 ? (
-        <div className="ss-box ss-muted" style={{ textAlign: 'center', padding: 28 }}>
-          {t('matEmpty')}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 160, overflowY: 'auto', flexShrink: 0 }}>
-          {materials.map(m => {
-            const active = m.material_id === activeMat?.material_id
-            return (
-              <div
-                key={m.material_id}
-                className={`ss-row${active ? ' ss-row--active' : ''}`}
-                onClick={() => {
-                  setSelectedId(m.material_id)
-                  setPage(1)
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
-                  <Codicon name={kindIcon(m.kind)} size="0.9rem" />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: active ? 600 : 400 }}>
-                    {m.original_name}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                  <span className="ss-pill">
-                    {m.page_count ? t('matPages', { n: m.page_count }) : m.kind} · {formatBytes(m.size_bytes)}
-                  </span>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    title={t('pageDelete')}
-                    onClick={e => {
-                      e.stopPropagation()
-                      if (window.confirm(t('matDeleteConfirm', { name: m.original_name }))) {
-                        deleteMut.mutate(m.material_id)
-                      }
-                    }}
-                    type="button"
-                  >
-                    <Codicon name="trash" size="0.8rem" />
-                  </Button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+    <div className="ss-reader-backdrop" onClick={onClose}>
+      <div className="ss-reader-modal" onClick={e => e.stopPropagation()}>
+        <div className="ss-reader-header">
+          <div className="ss-reader-head-left">
+            <Codicon name={kindIcon(material.kind)} size="0.95rem" />
+            <span className="ss-reader-head-title" title={material.original_name}>
+              {material.original_name}
+            </span>
+            <span className="ss-pill" style={{ flexShrink: 0 }}>
+              {material.page_count ? t('matPages', { n: material.page_count }) : material.kind} · {formatBytes(material.size_bytes)}
+            </span>
+          </div>
 
-      {activeMat && (
-        <div className="ss-scroll" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="ss-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Button size="xs" variant="outline" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))} type="button">
+          <div className="ss-reader-head-controls">
+            {maxPages > 1 && (
+              <>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  title={t('matPrevPage')}
+                  disabled={page <= 1}
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  type="button"
+                >
                   <Codicon name="chevron-left" size="0.8rem" />
                 </Button>
                 <span className="ss-pill">{t('matPageCounter', { page, max: maxPages })}</span>
                 <Button
                   size="xs"
                   variant="outline"
+                  title={t('matNextPage')}
                   disabled={page >= maxPages}
                   onClick={() => setPage(p => Math.min(maxPages, p + 1))}
                   type="button"
                 >
                   <Codicon name="chevron-right" size="0.8rem" />
                 </Button>
-                {activeMat.kind === 'pdf' && (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    onClick={() => setViewMode(m => (m === 'preview' ? 'text' : 'preview'))}
+              </>
+            )}
+
+            {material.kind === 'pdf' && (
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => setViewMode(m => (m === 'preview' ? 'text' : 'preview'))}
+                type="button"
+              >
+                {viewMode === 'preview' ? t('matShowText') : t('matShowRender')}
+              </Button>
+            )}
+
+            {hasOutline && (
+              <Button
+                size="xs"
+                variant={showOutline ? 'secondary' : 'ghost'}
+                onClick={() => setShowOutline(v => !v)}
+                type="button"
+              >
+                <Codicon name="book" size="0.78rem" />
+                {t('matOutlineBtn')} ({material.outline.length})
+              </Button>
+            )}
+
+            <Button size="xs" variant="secondary" disabled={!pageQuery.data} onClick={() => quotePageTo('main')} type="button">
+              <Codicon name="quote" size="0.75rem" />
+              {t('matQuoteMain')}
+            </Button>
+            <Button size="xs" variant="secondary" disabled={!pageQuery.data} onClick={() => quotePageTo('bot')} type="button">
+              <Codicon name="comment-discussion" size="0.75rem" />
+              {t('matQuoteBot')}
+            </Button>
+            <Button
+              size="xs"
+              variant={showAiPanel || analysisText ? 'secondary' : 'ghost'}
+              onClick={() => setShowAiPanel(v => !v)}
+              type="button"
+            >
+              <Codicon name="sparkle" size="0.78rem" />
+              {t('matAiToggle')}
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              title={t('pageDelete')}
+              onClick={() => onDelete(material)}
+              type="button"
+            >
+              <Codicon name="trash" size="0.8rem" />
+            </Button>
+            <Button size="xs" variant="ghost" title={t('matCloseReader')} onClick={onClose} type="button">
+              <Codicon name="close" size="0.95rem" />
+            </Button>
+          </div>
+        </div>
+
+        <div className="ss-reader-body">
+          {showOutline && hasOutline && (
+            <div className="ss-reader-outline">
+              <div className="ss-subtle" style={{ padding: '4px 8px 6px', fontWeight: 600 }}>
+                {t('matOutlineTitle', { n: material.outline.length })}
+              </div>
+              {material.outline.map((item, idx) => {
+                const targetPage = Math.max(1, Math.min(maxPages, item.page || 1))
+                const isCurrent = targetPage === page
+                const indent = Math.max(0, Math.min(3, (item.level || 1) - 1)) * 10
+                return (
+                  <button
+                    key={`${item.title}-${idx}`}
+                    className={`ss-reader-outline-item${isCurrent ? ' ss-reader-outline-item--active' : ''}`}
+                    style={{ paddingLeft: 8 + indent }}
+                    onClick={() => setPage(targetPage)}
                     type="button"
                   >
-                    {viewMode === 'preview' ? t('matShowText') : t('matShowRender')}
-                  </Button>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <Button size="xs" variant="secondary" onClick={() => quotePageTo('main')} type="button">
-                  <Codicon name="quote" size="0.75rem" />
-                  {t('matQuoteMain')}
-                </Button>
-                <Button size="xs" variant="secondary" onClick={() => quotePageTo('bot')} type="button">
-                  <Codicon name="comment-discussion" size="0.75rem" />
-                  {t('matQuoteBot')}
-                </Button>
-              </div>
-            </div>
-
-            {activeMat.outline && activeMat.outline.length > 0 && (
-              <details>
-                <summary className="ss-subtle" style={{ cursor: 'pointer' }}>
-                  {t('matOutlineTitle', { n: activeMat.outline.length })}
-                </summary>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-                  {activeMat.outline.slice(0, 24).map((item, idx) => (
-                    <button
-                      key={`${item.title}-${idx}`}
-                      className="ss-tab"
-                      style={{ padding: '2px 7px', fontSize: 11 }}
-                      onClick={() => setPage(Math.max(1, Math.min(maxPages, item.page || 1)))}
-                      type="button"
-                    >
-                      p.{item.page} {item.title.slice(0, 28)}
-                    </button>
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
-
-          {pageQuery.isLoading ? (
-            <div className="ss-box" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <GlyphSpinner />
-              <span className="ss-muted">{t('matLoadingPage', { page })}</span>
-            </div>
-          ) : pageQuery.error ? (
-            <div className="ss-box ss-muted">{t('matPageError', { err: String(pageQuery.error) })}</div>
-          ) : pageQuery.data ? (
-            <div className="ss-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {pageQuery.data.data_url && (viewMode === 'preview' || activeMat.kind === 'image') ? (
-                <img className="ss-page-img" src={pageQuery.data.data_url} alt={`${activeMat.original_name} p.${page}`} />
-              ) : pageQuery.data.text ? (
-                activeMat.kind === 'markdown' ? (
-                  <MessageTextContent text={pageQuery.data.text} />
-                ) : (
-                  <pre className="ss-pre" style={{ maxHeight: 360, overflowY: 'auto' }}>
-                    {pageQuery.data.text}
-                  </pre>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                      {item.title}
+                    </span>
+                    <span className="ss-subtle" style={{ flexShrink: 0, fontSize: 10.5 }}>
+                      p.{targetPage}
+                    </span>
+                  </button>
                 )
-              ) : (
-                <div className="ss-muted">{pageQuery.data.image_error || t('matNoPreview')}</div>
-              )}
+              })}
             </div>
-          ) : null}
+          )}
 
-          <div className="ss-box" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="ss-reader-stage">
+            {pageQuery.isLoading ? (
+              <div className="ss-box" style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 40 }}>
+                <GlyphSpinner />
+                <span className="ss-muted">{t('matLoadingPage', { page })}</span>
+              </div>
+            ) : pageQuery.error ? (
+              <div className="ss-box ss-muted" style={{ marginTop: 40 }}>
+                {t('matPageError', { err: String(pageQuery.error) })}
+              </div>
+            ) : pageQuery.data ? (
+              pageQuery.data.data_url && (viewMode === 'preview' || material.kind === 'image') ? (
+                <img
+                  className={material.kind === 'image' ? 'ss-reader-image-full' : 'ss-reader-page-img'}
+                  src={pageQuery.data.data_url}
+                  alt={`${material.original_name} p.${page}`}
+                />
+              ) : pageQuery.data.text ? (
+                <div className="ss-reader-doc-sheet">
+                  {material.kind === 'markdown' ? (
+                    <MessageTextContent text={pageQuery.data.text} />
+                  ) : (
+                    <pre className="ss-pre">{pageQuery.data.text}</pre>
+                  )}
+                </div>
+              ) : (
+                <div className="ss-box ss-muted" style={{ marginTop: 40 }}>
+                  {pageQuery.data.image_error || t('matNoPreview')}
+                </div>
+              )
+            ) : null}
+          </div>
+        </div>
+
+        {showAiPanel && (
+          <div className="ss-reader-ai-panel">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Codicon name="sparkle" size="0.85rem" />
@@ -493,12 +614,129 @@ export function SpaceMaterialsTab({
               onChange={e => setCustomPrompt(e.target.value)}
             />
             {analysisText && (
-              <div style={{ paddingTop: 4, borderTop: '1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary))' }}>
+              <div style={{ paddingTop: 6, borderTop: '1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary))' }}>
                 <MessageTextContent text={analysisText} />
               </div>
             )}
           </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function SpaceMaterialsTab({
+  spaceId,
+  materials,
+  uploadModalOpen = false,
+  onCloseUploadModal,
+}: Props) {
+  const t = useT()
+  const scope = useStudyScope()
+  const focusedTarget = useValue($focusedMaterialTarget)
+
+  const [openMaterialId, setOpenMaterialId] = useState<string | null>(null)
+  const [readerInitialPage, setReaderInitialPage] = useState(1)
+  const [batchUploading, setBatchUploading] = useState(false)
+
+  useEffect(() => {
+    if (focusedTarget && materials.some(m => m.material_id === focusedTarget.materialId)) {
+      setOpenMaterialId(focusedTarget.materialId)
+      setReaderInitialPage(focusedTarget.page)
+      $focusedMaterialTarget.set(null)
+    }
+  }, [focusedTarget, materials])
+
+  useEffect(() => {
+    if (openMaterialId && !materials.some(m => m.material_id === openMaterialId)) {
+      setOpenMaterialId(null)
+    }
+  }, [materials, openMaterialId])
+
+  const openMat = materials.find(m => m.material_id === openMaterialId) ?? null
+
+  const uploadMut = useMutation({
+    mutationFn: async (file: File) => {
+      setSpaceUploading(spaceId, true)
+      try {
+        return await uploadMaterial(spaceId, file)
+      } finally {
+        setSpaceUploading(spaceId, false)
+      }
+    },
+    onSuccess: async res => {
+      await invalidateStudySpace(spaceId)
+      host.notify({ kind: 'success', message: t('matUploaded', { name: res.material.original_name }) })
+    },
+    onError: err => host.notifyError(err, t('matUploadFail')),
+  })
+
+  const handleBatchUpload = async (files: File[]) => {
+    setBatchUploading(true)
+    try {
+      for (const f of files) {
+        await uploadMut.mutateAsync(f)
+      }
+    } finally {
+      setBatchUploading(false)
+    }
+  }
+
+  const deleteMut = useMutation({
+    mutationFn: (matId: string) => deleteMaterial(spaceId, matId),
+    onSuccess: async (_, deletedId) => {
+      if (openMaterialId === deletedId) {
+        setOpenMaterialId(null)
+      }
+      await invalidateStudySpace(spaceId)
+      host.notify({ kind: 'info', message: t('matDeleted') })
+    },
+    onError: err => host.notifyError(err, t('matDeleteFail')),
+  })
+
+  const confirmDelete = (material: StudyMaterial) => {
+    if (window.confirm(t('matDeleteConfirm', { name: material.original_name }))) {
+      deleteMut.mutate(material.material_id)
+    }
+  }
+
+  return (
+    <div className="ss-root" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      {materials.length === 0 ? (
+        <div style={{ padding: 14 }}>
+          <div className="ss-box ss-muted" style={{ textAlign: 'center', padding: 28 }}>
+            {t('matEmpty')}
+          </div>
         </div>
+      ) : (
+        <div className="ss-bookshelf-wrap">
+          <div className="ss-bookshelf">
+            {materials.map(m => (
+              <MaterialBookCard
+                key={m.material_id}
+                spaceId={spaceId}
+                scope={scope}
+                material={m}
+                onOpen={mat => {
+                  setReaderInitialPage(1)
+                  setOpenMaterialId(mat.material_id)
+                }}
+                onDelete={confirmDelete}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {openMat && (
+        <MaterialReaderModal
+          spaceId={spaceId}
+          scope={scope}
+          material={openMat}
+          initialPage={readerInitialPage}
+          onClose={() => setOpenMaterialId(null)}
+          onDelete={confirmDelete}
+        />
       )}
 
       {uploadModalOpen && onCloseUploadModal && (

@@ -862,6 +862,402 @@ const PLUGIN_CSS = `
   opacity: 0.35;
   cursor: default;
 }
+
+/* Bookshelf grid for Materials tab */
+.ss-bookshelf-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 20px 22px 32px;
+}
+.ss-bookshelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+  gap: 28px 22px;
+  align-items: start;
+}
+.ss-book-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  cursor: pointer;
+  outline: none;
+}
+.ss-book-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card)));
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  box-shadow:
+    0 4px 12px color-mix(in srgb, var(--ui-text-primary) 9%, transparent),
+    0 1px 2px color-mix(in srgb, var(--ui-text-primary) 5%, transparent);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.16s ease;
+}
+.ss-book-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ui-text-primary) 11%, transparent) 0%,
+    transparent 4.5%,
+    color-mix(in srgb, var(--portal-composer-fill, var(--ui-bg-primary)) 26%, transparent) 6.5%,
+    transparent 11%
+  );
+  border-radius: inherit;
+}
+.ss-book-card:hover .ss-book-cover,
+.ss-book-card:focus-visible .ss-book-cover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--ui-accent) 42%, var(--portal-stroke-hairline, var(--ui-stroke-secondary)));
+  box-shadow:
+    0 12px 24px color-mix(in srgb, var(--ui-text-primary) 14%, transparent),
+    0 2px 6px color-mix(in srgb, var(--ui-text-primary) 7%, transparent);
+}
+.ss-book-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  background: var(--portal-composer-fill, var(--ui-bg-primary));
+}
+.ss-book-cover-img--pdf {
+  object-position: top center;
+}
+.ss-book-cover-doc {
+  width: 100%;
+  height: 100%;
+  padding: 14px 13px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ui-accent) 12%, var(--portal-composer-fill, var(--ui-bg-elevated))) 0%,
+    var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card))) 55%,
+    color-mix(in srgb, var(--ui-text-primary) 4%, var(--portal-composer-fill, var(--ui-bg-elevated))) 100%
+  );
+}
+.ss-book-cover-doc--pdf {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ui-status-warning, var(--ui-orange)) 14%, var(--portal-composer-fill, var(--ui-bg-elevated))) 0%,
+    var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card))) 60%
+  );
+}
+.ss-book-cover-doc--code {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ui-success, var(--ui-green)) 13%, var(--portal-composer-fill, var(--ui-bg-elevated))) 0%,
+    var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card))) 60%
+  );
+}
+.ss-book-cover-doc--markdown {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ui-accent) 16%, var(--portal-composer-fill, var(--ui-bg-elevated))) 0%,
+    var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card))) 62%
+  );
+}
+.ss-book-cover-doc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ss-book-cover-ext {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ui-text-primary) 8%, transparent);
+  color: var(--ui-text-secondary);
+}
+.ss-book-cover-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ui-text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.ss-book-cover-excerpt {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--ui-text-tertiary);
+  border-top: 1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  padding-top: 7px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.ss-book-del-btn {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  background: color-mix(in srgb, var(--portal-composer-fill, var(--ui-bg-elevated)) 90%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ui-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.14s ease, transform 0.14s ease, color 0.12s ease, background 0.12s ease;
+}
+.ss-book-card:hover .ss-book-del-btn,
+.ss-book-card:focus-within .ss-book-del-btn {
+  opacity: 1;
+  transform: scale(1);
+}
+.ss-book-del-btn:hover {
+  color: var(--ui-danger, var(--dt-destructive));
+  background: var(--portal-composer-fill, var(--ui-bg-elevated));
+}
+.ss-book-badge {
+  position: absolute;
+  bottom: 7px;
+  right: 7px;
+  z-index: 1;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--portal-composer-fill, var(--ui-bg-elevated)) 88%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  color: var(--ui-text-secondary);
+  pointer-events: none;
+}
+.ss-book-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 1px;
+}
+.ss-book-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.38;
+  color: var(--ui-text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.ss-book-meta {
+  font-size: 11px;
+  color: var(--ui-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Original Content Reader Modal Overlay */
+@keyframes ss-reader-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ss-reader-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.ss-reader-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: var(--portal-surface-scrim, color-mix(in srgb, var(--ui-text-primary) 42%, transparent));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: ss-reader-fade 0.14s ease-out;
+}
+.ss-reader-modal {
+  width: min(1080px, calc(100vw - 40px));
+  height: min(88vh, 920px);
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  border: 1px solid var(--portal-stroke-floating-menu, var(--ui-stroke-secondary));
+  border-radius: 18px;
+  box-shadow: 0 22px 60px color-mix(in srgb, var(--ui-text-primary) 24%, transparent);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: ss-reader-scale 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ss-reader-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.ss-reader-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.ss-reader-head-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-reader-head-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.ss-reader-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.ss-reader-outline {
+  width: 240px;
+  min-width: 200px;
+  max-width: 280px;
+  border-right: 1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  background: color-mix(in srgb, var(--portal-surface-control, var(--ui-bg-secondary)) 45%, var(--portal-composer-fill, transparent));
+  overflow-y: auto;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.ss-reader-outline-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  text-align: left;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ss-reader-outline-item:hover {
+  background: var(--portal-surface-control-hover, var(--chrome-action-hover));
+  color: var(--ui-text-primary);
+}
+.ss-reader-outline-item--active {
+  background: var(--portal-composer-fill, var(--ui-bg-elevated));
+  color: var(--ui-text-primary);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+}
+.ss-reader-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+  background: color-mix(in srgb, var(--portal-surface-control, var(--ui-bg-secondary)) 35%, var(--portal-composer-fill, transparent));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.ss-reader-page-img {
+  max-width: 820px;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  background: var(--portal-composer-fill, var(--ui-bg-primary));
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--ui-text-primary) 10%, transparent);
+  display: block;
+}
+.ss-reader-image-full {
+  max-width: 100%;
+  max-height: 74vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--ui-text-primary) 10%, transparent);
+  display: block;
+}
+.ss-reader-doc-sheet {
+  width: 100%;
+  max-width: 840px;
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-card)));
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  border-radius: 12px;
+  padding: 22px 26px;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ui-text-primary) 6%, transparent);
+}
+.ss-reader-ai-panel {
+  border-top: 1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary));
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  padding: 12px 16px;
+  max-height: 40%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .ss-field {
   display: flex;
   flex-direction: column;
