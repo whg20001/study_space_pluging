@@ -492,15 +492,14 @@ export function SpacePage() {
                 </div>
 
                 {activeTab === 'materials' && (
-                  <Button
-                    size="xs"
-                    variant="secondary"
+                  <button
+                    className="ss-tab ss-tab--active ss-tab--action"
                     onClick={() => setUploadModalOpen(true)}
                     type="button"
                   >
-                    <Codicon name="cloud-upload" size="0.82rem" />
+                    <Codicon name="cloud-upload" size="0.85rem" />
                     {t('matUploadBtn')}
-                  </Button>
+                  </button>
                 )}
               </div>
               <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>

@@ -2873,14 +2873,13 @@ function SpacePage() {
               )
             ] }),
             activeTab === "materials" && /* @__PURE__ */ jsxs8(
-              Button6,
+              "button",
               {
-                size: "xs",
-                variant: "secondary",
+                className: "ss-tab ss-tab--active ss-tab--action",
                 onClick: () => setUploadModalOpen(true),
                 type: "button",
                 children: [
-                  /* @__PURE__ */ jsx9(Codicon8, { name: "cloud-upload", size: "0.82rem" }),
+                  /* @__PURE__ */ jsx9(Codicon8, { name: "cloud-upload", size: "0.85rem" }),
                   t2("matUploadBtn")
                 ]
               }
@@ -3254,6 +3253,12 @@ var PLUGIN_CSS = `
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--ui-text-primary) 7%, transparent),
     inset 0 0 0 1px var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+}
+.ss-tab--action:hover {
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--ui-text-primary) 10%, transparent),
+    inset 0 0 0 1px var(--portal-stroke-control, var(--ui-stroke-secondary));
 }
 .ss-pill {
   display: inline-flex;

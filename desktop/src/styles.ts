@@ -135,6 +135,12 @@ const PLUGIN_CSS = `
     0 1px 2px color-mix(in srgb, var(--ui-text-primary) 7%, transparent),
     inset 0 0 0 1px var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
 }
+.ss-tab--action:hover {
+  background: var(--portal-composer-fill, var(--portal-surface-elevated, var(--ui-bg-elevated)));
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--ui-text-primary) 10%, transparent),
+    inset 0 0 0 1px var(--portal-stroke-control, var(--ui-stroke-secondary));
+}
 .ss-pill {
   display: inline-flex;
   align-items: center;
