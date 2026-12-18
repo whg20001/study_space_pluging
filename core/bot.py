@@ -91,15 +91,29 @@ def chat_with_space_bot(
     patch_error: str | None = None
     if patch and patch.get("file_ops"):
         try:
-            revision = evolution.apply_evolution_ops(
-                space_id,
-                file_ops=patch["file_ops"],
-                trigger_kind="bot_chat",
-                expected_rev=space['current_rev'],
-                summary=str(patch.get("summary") or "空间 @Bot 更新知识库")[:200],
-                source_refs=[{"type": "bot_chat", "id": user_msg["msg_id"]}],
-                home=home,
-            )
+            raw_ops = list(patch["file_ops"])[:20]
+            if not space.get("auto_evolve_skills"):
+                raw_ops = [
+                    op for op in raw_ops
+                    if isinstance(op, dict) and not str(op.get("path", "")).strip().lstrip("./").startswith("skills/")
+                ]
+            if any(
+                not isinstance(op, dict)
+                or not str(op.get("path") or "").strip()
+                or (str(op.get("op") or "upsert").lower() != "delete" and not str(op.get("content") or "").strip())
+                for op in raw_ops
+            ):
+                raise ValueError("Invalid file_ops entry in @Bot patch")
+            if raw_ops:
+                revision = evolution.apply_evolution_ops(
+                    space_id,
+                    file_ops=raw_ops,
+                    trigger_kind="bot_chat",
+                    expected_rev=space["current_rev"],
+                    summary=str(patch.get("summary") or "空间 @Bot 更新知识库")[:200],
+                    source_refs=[{"type": "bot_chat", "id": user_msg["msg_id"]}],
+                    home=home,
+                )
         except Exception as exc:
             logger.warning("Space bot patch rejected for %s: %s", space_id, exc)
             patch_error = str(exc)

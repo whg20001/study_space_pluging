@@ -150,7 +150,7 @@ def utc_now_iso() -> str:
 
 
 def utc_plus_seconds_iso(seconds: int) -> str:
-    ts = datetime.now(timezone.utc).timestamp() + max(0, int(seconds))
+    ts = datetime.now(timezone.utc).timestamp() + int(seconds)
     return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
@@ -1042,9 +1042,30 @@ def expedite_queued_jobs(space_id: str, *, coalesce_key: str | None = None, home
         return cur.rowcount
 
 
+def reclaim_stale_running_jobs(*, max_age_sec: int = 600, home: Path | None = None) -> int:
+    """Fail orphaned RUNNING digest jobs left behind by a gateway crash or restart."""
+    now = utc_now_iso()
+    cutoff = utc_plus_seconds_iso(-max(60, int(max_age_sec)))
+    with connect(home) as conn:
+        cur = conn.execute(
+            """
+            UPDATE study_space_digest_jobs
+            SET status = 'FAILED',
+                error_message = COALESCE(error_message, 'Digest job interrupted or timed out'),
+                finished_at = ?,
+                updated_at = ?
+            WHERE status = 'RUNNING' AND COALESCE(started_at, updated_at) <= ?
+            """,
+            (now, now, cutoff),
+        )
+        return cur.rowcount
+
+
 def claim_next_due_digest_job(home: Path | None = None) -> dict[str, Any] | None:
+    reclaim_stale_running_jobs(home=home)
     now = utc_now_iso()
     with connect(home) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             """
             SELECT * FROM study_space_digest_jobs
@@ -1145,11 +1166,11 @@ def list_bot_messages(space_id: str, *, limit: int = 80, home: Path | None = Non
         rows = conn.execute(
             """
             SELECT * FROM (
-                SELECT * FROM study_space_bot_messages
+                SELECT rowid AS _rid, * FROM study_space_bot_messages
                 WHERE space_id = ?
-                ORDER BY created_at DESC
+                ORDER BY created_at DESC, rowid DESC
                 LIMIT ?
-            ) sub ORDER BY created_at ASC
+            ) sub ORDER BY created_at ASC, _rid ASC
             """,
             (space_id, max(1, min(200, int(limit)))),
         ).fetchall()
@@ -1184,12 +1205,18 @@ def read_hermes_sessions_meta(session_ids: list[str], home: Path | None = None) 
     if conn is None:
         return {}
     try:
-        placeholders = ",".join("?" for _ in session_ids)
-        rows = conn.execute(
-            f"SELECT id, title, model, source, message_count, started_at FROM sessions WHERE id IN ({placeholders})",
-            session_ids,
-        ).fetchall()
-        return {r["id"]: dict(r) for r in rows}
+        out: dict[str, dict[str, Any]] = {}
+        chunk_size = 400
+        for idx in range(0, len(session_ids), chunk_size):
+            batch = session_ids[idx : idx + chunk_size]
+            placeholders = ",".join("?" for _ in batch)
+            rows = conn.execute(
+                f"SELECT id, title, model, source, message_count, started_at FROM sessions WHERE id IN ({placeholders})",
+                batch,
+            ).fetchall()
+            for r in rows:
+                out[r["id"]] = dict(r)
+        return out
     except Exception:
         return {}
     finally:

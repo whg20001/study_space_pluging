@@ -1,5 +1,5 @@
-import { Button, Codicon, GlyphSpinner, host, Switch, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
-import { useState } from 'react'
+import { Codicon, GlyphSpinner, host, Switch, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
+import { useEffect, useState } from 'react'
 import {
   attachSession,
   createSpace,
@@ -16,9 +16,10 @@ import {
   useStudyScope,
 } from '../api'
 import { useT } from '../i18n'
-import { $rightPaneTab, $selectedSpaceId, setSpaceDigesting } from '../state'
+import { $pendingCreateAttachSessionId, $rightPaneTab, $selectedSpaceId, setSpaceDigesting } from '../state'
 import type { StudySpace } from '../types'
 import { SpaceBotTab } from './SpaceBotTab'
+import { SpaceGraphTab } from './SpaceGraphTab'
 import { SpaceMaterialsTab } from './SpaceMaterialsTab'
 import { SpaceWikiTab } from './SpaceWikiTab'
 
@@ -71,9 +72,9 @@ function SpaceFormModal({ initial, onClose, onSaved }: SpaceModalProps) {
             <Codicon name="beaker" size="1rem" />
             {initial ? t('modalEditTitle') : t('modalCreateTitle')}
           </div>
-          <Button size="xs" variant="ghost" onClick={onClose} type="button">
+          <button className="ss-btn ss-btn--icon" onClick={onClose} title={t('close')} type="button">
             <Codicon name="close" size="0.85rem" />
-          </Button>
+          </button>
         </div>
 
         <div className="ss-field">
@@ -151,18 +152,17 @@ function SpaceFormModal({ initial, onClose, onSaved }: SpaceModalProps) {
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-          <Button size="sm" variant="ghost" onClick={onClose} type="button">
+          <button className="ss-btn ss-btn--md" onClick={onClose} type="button">
             {t('wikiCancel')}
-          </Button>
-          <Button
-            size="sm"
-            variant="default"
+          </button>
+          <button
+            className="ss-btn ss-btn--md ss-btn--primary"
             disabled={!name.trim() || saveMut.isPending}
             onClick={() => saveMut.mutate()}
             type="button"
           >
             {saveMut.isPending ? t('wikiSaving') : initial ? t('modalSave') : t('modalCreate')}
-          </Button>
+          </button>
         </div>
       </div>
     </div>
@@ -174,12 +174,19 @@ export function SpacePage() {
   const scope = useStudyScope()
   const selectedSpaceId = useValue($selectedSpaceId)
   const activeTab = useValue($rightPaneTab)
+  const pendingCreateAttachSid = useValue($pendingCreateAttachSessionId)
 
   const [search, setSearch] = useState('')
   const [includeArchived, setIncludeArchived] = useState(false)
   const [modalMode, setModalMode] = useState<'none' | 'create' | 'edit'>('none')
   const [uploadModalOpen, setUploadModalOpen] = useState(false)
   const [showAttachPicker, setShowAttachPicker] = useState(false)
+
+  useEffect(() => {
+    if (pendingCreateAttachSid) {
+      setModalMode('create')
+    }
+  }, [pendingCreateAttachSid])
 
   const spacesQuery = useQuery({
     queryKey: studyKeys.spaces(scope, includeArchived),
@@ -276,11 +283,11 @@ export function SpacePage() {
     return (
       <div className="ss-root ss-page h-full">
         <div className="ss-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <Button size="xs" variant="ghost" onClick={() => $selectedSpaceId.set(null)} type="button">
-              <Codicon name="arrow-left" size="0.9rem" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+            <button className="ss-btn" onClick={() => $selectedSpaceId.set(null)} type="button">
+              <Codicon name="arrow-left" size="0.85rem" />
               {t('pageBack')}
-            </Button>
+            </button>
             <div className="ss-title" style={{ minWidth: 0 }}>
               <Codicon name="beaker" size="1rem" />
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -293,26 +300,26 @@ export function SpacePage() {
 
           {space && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-              <Button
-                size="xs"
-                variant="secondary"
+              <button
+                className="ss-btn ss-btn--pill"
                 disabled={digestMut.isPending}
                 onClick={() => digestMut.mutate()}
                 type="button"
               >
-                <Codicon name="sync" size="0.8rem" />
+                <span className={digestMut.isPending ? 'ss-spin' : undefined} style={{ display: 'inline-flex' }}>
+                  <Codicon name="sync" size="0.78rem" />
+                </span>
                 {digestMut.isPending ? t('botDigesting') : t('islandDigest')}
-              </Button>
-              <Button size="xs" variant="ghost" onClick={() => setModalMode('edit')} type="button">
-                <Codicon name="settings-gear" size="0.85rem" />
+              </button>
+              <button className="ss-btn" onClick={() => setModalMode('edit')} type="button">
+                <Codicon name="settings-gear" size="0.82rem" />
                 {t('pageSettings')}
-              </Button>
-              <Button size="xs" variant="ghost" onClick={() => archiveMut.mutate(space)} type="button">
+              </button>
+              <button className="ss-btn" onClick={() => archiveMut.mutate(space)} type="button">
                 {space.status === 'active' ? t('pageArchive') : t('pageRestore')}
-              </Button>
-              <Button
-                size="xs"
-                variant="destructiveOutline"
+              </button>
+              <button
+                className="ss-btn ss-btn--danger"
                 onClick={() => {
                   if (window.confirm(t('pageDeleteConfirm', { name: space.name }))) {
                     deleteMut.mutate(space.space_id)
@@ -320,8 +327,9 @@ export function SpacePage() {
                 }}
                 type="button"
               >
+                <Codicon name="trash" size="0.76rem" />
                 {t('pageDelete')}
-              </Button>
+              </button>
             </div>
           )}
         </div>
@@ -344,14 +352,18 @@ export function SpacePage() {
                 }}
               >
                 {space.description && <div className="ss-muted">{space.description}</div>}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontWeight: 600, fontSize: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 600, fontSize: 12, minWidth: 0 }}>
                     {t('pageSessionsCount', { n: detail.sessions.length })}
                   </span>
-                  <Button size="xs" variant="secondary" onClick={() => setShowAttachPicker(v => !v)} type="button">
-                    <Codicon name="add" size="0.75rem" />
+                  <button
+                    className={`ss-btn ss-btn--sm${showAttachPicker ? ' ss-btn--active' : ' ss-btn--pill'}`}
+                    onClick={() => setShowAttachPicker(v => !v)}
+                    type="button"
+                  >
+                    <Codicon name="add" size="0.72rem" />
                     {t('pageAttachSession')}
-                  </Button>
+                  </button>
                 </div>
 
                 {showAttachPicker && (
@@ -422,24 +434,22 @@ export function SpacePage() {
                           {sess.title_override || sess.hermes_title || sess.hermes_session_id}
                         </span>
                         <div style={{ display: 'flex', gap: 2, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
-                          <Button
-                            size="xs"
-                            variant="ghost"
+                          <button
+                            className={`ss-btn ss-btn--icon-sm${sess.pinned ? ' ss-btn--active' : ''}`}
                             title={sess.pinned ? t('pageSessionUnpin') : t('pageSessionPin')}
                             onClick={() => pinMut.mutate({ sid: sess.hermes_session_id, pinned: !sess.pinned })}
                             type="button"
                           >
                             <Codicon name="pin" size="0.75rem" />
-                          </Button>
-                          <Button
-                            size="xs"
-                            variant="ghost"
+                          </button>
+                          <button
+                            className="ss-btn ss-btn--icon-sm ss-btn--icon-danger"
                             title={t('pageSessionDetach')}
                             onClick={() => detachMut.mutate(sess.hermes_session_id)}
                             type="button"
                           >
                             <Codicon name="close" size="0.75rem" />
-                          </Button>
+                          </button>
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
@@ -482,6 +492,26 @@ export function SpacePage() {
                     {t('pageTabWiki')}
                   </button>
                   <button
+                    className={`ss-tab${activeTab === 'graph' ? ' ss-tab--active' : ''}`}
+                    onClick={() => $rightPaneTab.set('graph')}
+                    type="button"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path
+                        d="M5.2 4.6 10.6 3.5M4.6 5.6 6.2 11M10.9 4.7 7.6 11.1M7.9 11.9 12.1 10.7"
+                        stroke="currentColor"
+                        strokeWidth="1.2"
+                        strokeLinecap="round"
+                        opacity="0.72"
+                      />
+                      <circle cx="4" cy="4.7" r="1.7" fill="currentColor" />
+                      <circle cx="11.6" cy="3.5" r="1.5" fill="currentColor" />
+                      <circle cx="6.7" cy="12" r="1.9" fill="currentColor" />
+                      <circle cx="12.9" cy="10.4" r="1.35" fill="currentColor" />
+                    </svg>
+                    {t('pageTabGraph')}
+                  </button>
+                  <button
                     className={`ss-tab${activeTab === 'bot' ? ' ss-tab--active' : ''}`}
                     onClick={() => $rightPaneTab.set('bot')}
                     type="button"
@@ -512,6 +542,8 @@ export function SpacePage() {
                   />
                 ) : activeTab === 'wiki' ? (
                   <SpaceWikiTab spaceId={space.space_id} revisions={detail.revisions} />
+                ) : activeTab === 'graph' ? (
+                  <SpaceGraphTab spaceId={space.space_id} spaceName={space.name} />
                 ) : (
                   <SpaceBotTab spaceId={space.space_id} spaceName={space.name} />
                 )}
@@ -559,10 +591,10 @@ export function SpacePage() {
             />
             {t('pageShowArchived')}
           </label>
-          <Button size="sm" variant="default" onClick={() => setModalMode('create')} type="button">
-            <Codicon name="add" size="0.85rem" />
+          <button className="ss-btn ss-btn--md ss-btn--primary" onClick={() => setModalMode('create')} type="button">
+            <Codicon name="add" size="0.82rem" />
             {t('pageNewSpace')}
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -579,10 +611,10 @@ export function SpacePage() {
             <div className="ss-muted" style={{ maxWidth: 420 }}>
               {t('pageEmptyDesc')}
             </div>
-            <Button size="sm" variant="default" onClick={() => setModalMode('create')} type="button">
-              <Codicon name="add" size="0.85rem" />
+            <button className="ss-btn ss-btn--md ss-btn--primary" onClick={() => setModalMode('create')} type="button">
+              <Codicon name="add" size="0.82rem" />
               {t('pageCreateFirst')}
-            </Button>
+            </button>
           </div>
         ) : (
           <div className="ss-grid">
@@ -617,11 +649,25 @@ export function SpacePage() {
 
       {modalMode === 'create' && (
         <SpaceFormModal
-          onClose={() => setModalMode('none')}
+          onClose={() => {
+            setModalMode('none')
+            $pendingCreateAttachSessionId.set(null)
+          }}
           onSaved={space => {
             setModalMode('none')
+            const pendingSid = $pendingCreateAttachSessionId.get()
+            $pendingCreateAttachSessionId.set(null)
             $selectedSpaceId.set(space.space_id)
-            host.notify({ kind: 'success', message: t('modalCreated', { name: space.name }) })
+            if (pendingSid) {
+              void attachSession(space.space_id, pendingSid)
+                .then(() => invalidateStudySpace(space.space_id))
+                .then(() => {
+                  host.notify({ kind: 'success', message: t('menuAddedToSpace', { name: space.name }) })
+                })
+                .catch(err => host.notifyError(err, t('unboundJoinFail')))
+            } else {
+              host.notify({ kind: 'success', message: t('modalCreated', { name: space.name }) })
+            }
           }}
         />
       )}

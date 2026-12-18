@@ -189,5 +189,49 @@ export interface SpaceDetailResponse {
   digest_jobs: DigestJob[]
 }
 
-export type RightPaneTab = 'materials' | 'wiki' | 'bot'
+export type RightPaneTab = 'materials' | 'wiki' | 'graph' | 'bot'
 export type WikiSubTab = 'files' | 'skills' | 'revisions'
+
+export type GraphNodeKind = 'wiki' | 'skill' | 'material' | 'session' | 'tag' | 'unresolved'
+export type GraphEdgeKind = 'wikilink' | 'citation' | 'digest' | 'tag' | 'mention'
+
+export type GraphNodeTarget =
+  | { type: 'wiki'; path: string }
+  | { type: 'skill'; path: string; slug: string }
+  | { type: 'material'; material_id: string; page: number }
+  | { type: 'session'; session_id: string }
+  | { type: 'tag'; tag: string }
+  | { type: 'create_wiki'; slug: string; title: string }
+
+export interface SpaceGraphNode {
+  id: string
+  kind: GraphNodeKind
+  label: string
+  subtitle: string
+  target: GraphNodeTarget
+  degree: number
+  meta: Record<string, unknown>
+}
+
+export interface SpaceGraphEdge {
+  id: string
+  source: string
+  target: string
+  kind: GraphEdgeKind
+  weight: number
+  label?: string
+}
+
+export interface SpaceGraphResponse {
+  space_id: string
+  space_name: string
+  current_rev: number
+  generated_at: string
+  stats: {
+    total_nodes: number
+    total_edges: number
+    counts_by_kind: Record<string, number>
+  }
+  nodes: SpaceGraphNode[]
+  edges: SpaceGraphEdge[]
+}

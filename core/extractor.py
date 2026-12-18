@@ -9,16 +9,18 @@ from __future__ import annotations
 import base64
 import json
 import mimetypes
+import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
 try:
-    from .cas import MAX_MATERIAL_BYTES, put_cas_bytes, write_file_atomic
+    from .cas import MAX_MATERIAL_BYTES, put_cas_bytes, redact_sensitive_text, write_file_atomic
     from .paths import cas_dir, resolve_safe_space_path, space_dir
 except ImportError:
-    from cas import MAX_MATERIAL_BYTES, put_cas_bytes, write_file_atomic  # type: ignore[no-redef]
+    from cas import MAX_MATERIAL_BYTES, put_cas_bytes, redact_sensitive_text, write_file_atomic  # type: ignore[no-redef]
     from paths import cas_dir, resolve_safe_space_path, space_dir  # type: ignore[no-redef]
 
 EXEC_TIMEOUT_S = 25
@@ -29,11 +31,38 @@ _CODE_EXTS = {
     ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".rs", ".go",
     ".c", ".cpp", ".cc", ".h", ".hpp", ".cu", ".java", ".kt", ".swift",
     ".sh", ".bash", ".zsh", ".sql", ".json", ".yaml", ".yml", ".toml",
-    ".html", ".css", ".scss", ".xml",
+    ".html", ".css", ".scss", ".xml", ".svg",
 }
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
+_SAFE_RASTER_IMAGE_MIMES = {
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/gif",
+    "image/bmp",
+}
 _MD_EXTS = {".md", ".mdx", ".markdown"}
 _TEXT_EXTS = {".txt", ".csv", ".log", ".tex", ".rst", ".org"}
+_SUBPROCESS_SAFE_ENV_KEYS = (
+    "PATH",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    "FONTCONFIG_FILE",
+    "FONTCONFIG_PATH",
+    "XDG_CACHE_HOME",
+)
+
+
+def _sanitized_subprocess_env() -> dict[str, str]:
+    """Minimal environment for poppler tools: strips API keys, tokens, and secrets."""
+    env = {k: v for k, v in os.environ.items() if k in _SUBPROCESS_SAFE_ENV_KEYS and v}
+    env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
+    return env
 
 
 def classify_material_kind(filename: str, mime: str) -> str:
@@ -41,7 +70,10 @@ def classify_material_kind(filename: str, mime: str) -> str:
     ext = Path(filename or "").suffix.lower()
     if lower_mime == "application/pdf" or ext == ".pdf":
         return "pdf"
-    if lower_mime.startswith("image/") or ext in _IMAGE_EXTS:
+    # Never classify active SVG as a raster image (prevents stored XSS via inline SVG)
+    if ext == ".svg" or lower_mime == "image/svg+xml":
+        return "code"
+    if lower_mime in _SAFE_RASTER_IMAGE_MIMES or ext in _IMAGE_EXTS:
         return "image"
     if ext in _MD_EXTS or lower_mime == "text/markdown":
         return "markdown"
@@ -71,6 +103,7 @@ def _run_cli(args: list[str], *, timeout: int = EXEC_TIMEOUT_S) -> tuple[bool, s
             text=True,
             timeout=timeout,
             check=False,
+            env=_sanitized_subprocess_env(),
         )
         if proc.returncode != 0:
             return False, proc.stdout, (proc.stderr or f"exit {proc.returncode}").strip()
@@ -173,12 +206,12 @@ def store_and_extract_material(
     extract_error: str | None = None
 
     if kind == "pdf":
-        ok_info, info_out, info_err = _run_cli(["pdfinfo", str(raw_target)])
+        ok_info, info_out, info_err = _run_cli(["pdfinfo", "--", str(raw_target)])
         if ok_info:
             m = re.search(r"^Pages:\s*(\d+)", info_out, re.MULTILINE)
             if m:
                 page_count = int(m.group(1))
-        ok_txt, txt_out, txt_err = _run_cli(["pdftotext", "-enc", "UTF-8", str(raw_target), "-"])
+        ok_txt, txt_out, txt_err = _run_cli(["pdftotext", "-enc", "UTF-8", "--", str(raw_target), "-"])
         if ok_txt:
             raw_pages = txt_out.split("\f")
             # Drop trailing empty split caused by final form feed
@@ -282,7 +315,8 @@ def render_material_page_image(
         if not raw_path.is_file():
             return None, None, "image/png"
         img_bytes = raw_path.read_bytes()
-        mime = material.get("mime") or "image/png"
+        raw_mime = str(material.get("mime") or "image/png").lower().split(";")[0].strip()
+        mime = raw_mime if raw_mime in _SAFE_RASTER_IMAGE_MIMES else "image/png"
         b64 = base64.b64encode(img_bytes).decode("ascii")
         return img_bytes, f"data:{mime};base64,{b64}", mime
 
@@ -300,12 +334,25 @@ def render_material_page_image(
         if not raw_path.is_file():
             return None, None, "image/png"
         png_path.parent.mkdir(parents=True, exist_ok=True)
-        prefix = str(png_path.with_suffix(""))
-        ok, _, err = _run_cli(
-            ["pdftoppm", "-png", "-r", "150", "-f", str(page), "-l", str(page), "-singlefile", str(raw_path), prefix]
-        )
-        if not ok or not png_path.is_file():
-            raise RuntimeError(f"Failed to render PDF page {page}: {err}")
+        fd, tmp_base = tempfile.mkstemp(prefix=".render-", dir=str(png_path.parent))
+        os.close(fd)
+        try:
+            os.unlink(tmp_base)
+        except OSError:
+            pass
+        tmp_png = Path(f"{tmp_base}.png")
+        try:
+            ok, _, err = _run_cli(
+                ["pdftoppm", "-png", "-r", "150", "-f", str(page), "-l", str(page), "-singlefile", "--", str(raw_path), tmp_base]
+            )
+            if not ok or not tmp_png.is_file():
+                raise RuntimeError(f"Failed to render PDF page {page}: {err}")
+            os.replace(tmp_png, png_path)
+        finally:
+            try:
+                tmp_png.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     img_bytes = png_path.read_bytes()
     b64 = base64.b64encode(img_bytes).decode("ascii")
@@ -338,4 +385,4 @@ def save_cached_page_analysis(
     sdir = space_dir(space_id, home)
     rel_dir = material.get("extracted_rel_dir") or f"extracted/{material['material_id']}"
     p = resolve_safe_space_path(sdir, f"{rel_dir}/{_pad_page(page)}.analysis.md")
-    write_file_atomic(p, content)
+    write_file_atomic(p, redact_sensitive_text(content))

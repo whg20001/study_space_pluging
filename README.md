@@ -39,10 +39,12 @@ Your study companion lives framelessly in the right sidebar and animates in real
 - **Multi-Session Knowledge Spaces**: Group multiple Hermes sessions (including Telegram chats) into topic-scoped Study Spaces. Bound sessions automatically receive ephemeral `pre_llm_call` context (`wiki/INDEX.md`, enabled space skills, and shared material index) without polluting chat history.
 - **Bookshelf Materials & Modal PDF Close-Reading**: Upload PDFs, images, Markdown, and code files (deduplicated via SHA-256 CAS). Browse uploads in a responsive bookshelf grid with real rendered page-1 covers; click any item to inspect the original document inside a frosted-glass modal reader with outline navigation, keyboard pagination, `[mat:<id>#p<page>]` citations, and per-page AI close-reading with optional one-click Wiki saving.
 - **CAS-Versioned Wiki, Diff & Rollback**: Every edit (manual, `@Bot`, agent tool, or auto-digest) is validated against a strict path allowlist (`wiki/**/*.md`, `skills/<slug>/SKILL.md`), secret-redacted, stored in an immutable SHA-256 CAS, and recorded as revision `rN`. View collapsible revision summaries, expand full colored Unified Diffs, single-step **Revert**, or full-snapshot **Restore**.
+- **Interactive Knowledge Graph (Obsidian Style)**: Visualize Wiki pages, shared materials, skills, bound chats, tags, and unresolved `[[wikilinks]]` in a 60fps force-directed canvas graph with spotlight hover, search, 1/2-hop Local Graph filtering, adjustable physics sliders, and click-to-jump navigation.
 - **Auto-Digest & Space Skill Promotion**: `post_llm_call` tracks pending turns and schedules a debounced idle background digest to incrementally consolidate discussions into Wiki notes and reusable `skills/<slug>/SKILL.md`. Promote any space skill into `<HERMES_HOME>/skills/study-spaces/<slug>/SKILL.md` for global availability across all Hermes sessions.
-- **Native Select-to-Quote & Dynamic Island Indicator**:
-  - Highlight text in any chat message to pop up a floating **`Add to chat | Ask in sidebar`** capsule right above the selection.
+- **Native Select-to-Quote, Sidebar Session Menu & Dynamic Island Indicator**:
+  - Highlight text in main chat, Space `@Bot`, Wiki pages, or the Material reader to pop up a floating quote capsule right above the selection.
   - Queued quotes appear as a compact **`N quotes ×`** pill and are prepended cleanly via `COMPOSER_AREAS.middleware` on send.
+  - Each chat row in the sidebar exposes a native SDK Study Space dropdown (`SESSION_ROW_AREAS.trailing`) to attach, switch, open, detach, or create a new Study Space in one click.
   - Bound sessions display a minimal circular beaker badge inside the composer that expands smoothly on hover like a Dynamic Island to reveal **Space Panel** and **Digest**.
 - **Animated Retro Pixel Companion Sidebar**:
   - Frameless 32×32 pixel-art study companion with live **Idle**, **Working**, and **Organizing** animations that respond to main chat activity, `@Bot` turns, uploads, and background digests.
@@ -51,7 +53,14 @@ Your study companion lives framelessly in the right sidebar and animates in real
 
 ## Installation
 
-### Install directly via Hermes CLI
+### Install via Hermes Plugin Catalog (Recommended)
+
+```bash
+hermes plugins install study-spaces
+hermes plugins enable study-spaces
+```
+
+Or install directly from GitHub:
 
 ```bash
 hermes plugins install https://github.com/whg20001/study_space_pluging
@@ -62,7 +71,7 @@ Restart the Hermes gateway / desktop backend and reload Hermes Web App or Deskto
 
 ### Prerequisites
 
-- **Hermes Agent** `>= 0.21` (tested on `v1.0.2` / `v1.0.3`, Python 3.11+)
+- **Hermes Agent** `>= 0.21.6` (Python 3.11+)
 - **Zero extra Python packages required** (uses Python stdlib + Hermes's bundled `fastapi`, `pydantic`, `starlette`, and `Pillow`)
 - Optional system binaries for PDF extraction and page image rendering: `pdfinfo`, `pdftotext`, `pdftoppm` (`poppler-utils` on Debian/Ubuntu, `poppler` via Homebrew on macOS). Markdown, code, text, and image materials work without poppler.
 
@@ -94,9 +103,9 @@ Lifecycle hooks registered (all fail-open): `pre_llm_call`, `post_llm_call`, `on
 - **Local storage**: Creates `<HERMES_HOME>/study-spaces/` per active Hermes profile containing `study_spaces.db` (SQLite WAL), `cas/` (SHA-256 content-addressed blobs), and `spaces/<space_id>/`. Promoting a skill writes `<HERMES_HOME>/skills/study-spaces/<slug>/SKILL.md`.
 - **Read-only session history access**: Reads `<HERMES_HOME>/state.db` in read-only mode (`?mode=ro`) to list attachable sessions and fetch incremental messages for bound sessions during Digest. Never writes to `state.db`.
 - **Model calls**: Uses Hermes's public `ctx.llm` (`agent.plugin_llm.PluginLlm`) facade against the user's configured model/auth for Space `@Bot`, PDF page AI analysis, and knowledge Digest. Never reads `.env`, `auth.json`, or raw API keys.
-- **Local CLI subprocesses**: When a user uploads or previews a PDF, invokes local `pdfinfo`, `pdftotext`, and `pdftoppm` with argument arrays (`shell=False`, 25 s timeout).
-- **Background worker**: Spawns a per-profile daemon thread (`agent.memory_provider.spawn_context_thread`) when auto-digest jobs are queued to process idle digests asynchronously.
-- **Filesystem & secret safety**: Enforces strict path traversal & symlink checks, confines evolution writes to `wiki/**/*.md` and `skills/<slug>/SKILL.md` (max 256 KB/file), redacts common token/key patterns before writing, and relies on Hermes's built-in dashboard authentication for all `/api/plugins/study-spaces/*` endpoints.
+- **Local CLI subprocesses**: When a user uploads or previews a PDF, invokes local `pdfinfo`, `pdftotext`, and `pdftoppm` with argument arrays (`shell=False`, `--` option terminator, 25 s timeout) and a sanitized minimal environment (API keys and gateway tokens stripped).
+- **Background worker**: Spawns a per-profile daemon thread (`agent.memory_provider.spawn_context_thread`) when auto-digest jobs are queued to process idle digests asynchronously, with stale-job reclamation after restarts.
+- **Filesystem, upload & XSS safety**: Enforces strict `space_id` / path traversal / symlink checks, confines evolution writes to `wiki/**/*.md` and `skills/<slug>/SKILL.md` (max 256 KB/file), bounds upload streams to 50 MB before buffering (HTTP 413), forces `Content-Disposition: attachment` + `X-Content-Type-Options: nosniff` + `application/octet-stream` for active files (HTML/SVG/JS), validates custom skin uploads strictly as raster images, redacts common token/key patterns (OpenAI, GitHub, GitLab, HuggingFace, AWS, Slack, Google, Basic/Bearer, PEM) before writing, and relies on Hermes's built-in dashboard authentication for all `/api/plugins/study-spaces/*` endpoints.
 - **No external telemetry or self-updating code**: Makes zero third-party network calls outside the user's configured Hermes LLM provider.
 
 ## Development & Building

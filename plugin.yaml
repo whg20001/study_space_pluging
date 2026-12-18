@@ -1,9 +1,9 @@
 name: study-spaces
-version: "0.1.0"
-description: "Multi-session Study Spaces for Hermes: shared PDF/image/code materials with page close-reading, CAS-versioned Wiki with Diff & rollback, auto-digest, space skill promotion, select-to-quote, Dynamic Island composer badge, and animated pixel companion sidebar."
+version: "0.2.0"
+description: "Multi-session Study Spaces for Hermes: shared PDF/image/code materials with page close-reading, CAS-versioned Wiki with Diff & rollback, interactive Obsidian-style Knowledge Graph, auto-digest, space skill promotion, select-to-quote, Dynamic Island composer badge, and animated pixel companion sidebar."
 author: "whg20001"
 license: MIT
-requires_hermes: ">=0.21"
+requires_hermes: ">=0.21.6"
 tags: [desktop, study, wiki, knowledge, sessions, pdf, companion]
 provides_tools:
   - study_space_get_context

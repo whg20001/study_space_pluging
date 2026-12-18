@@ -16,6 +16,7 @@ DB_FILENAME = "study_spaces.db"
 
 _ALLOWED_WIKI_RE = re.compile(r"^wiki/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.md$")
 _ALLOWED_SKILL_RE = re.compile(r"^skills/([a-z0-9][a-z0-9-]{0,62})/SKILL\.md$")
+_SPACE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _SLUG_SAFE_RE = re.compile(r"[^a-z0-9]+")
 
 
@@ -57,7 +58,7 @@ def spaces_root(home: Path | None = None) -> Path:
 
 
 def space_dir(space_id: str, home: Path | None = None) -> Path:
-    if not space_id or "/" in space_id or "\\" in space_id or ".." in space_id:
+    if not isinstance(space_id, str) or not _SPACE_ID_RE.fullmatch(space_id):
         raise ValueError(f"Invalid space_id: {space_id!r}")
     d = spaces_root(home) / space_id
     d.mkdir(parents=True, exist_ok=True)

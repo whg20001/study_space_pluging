@@ -15,12 +15,15 @@ MAX_DIFF_PREVIEW_CHARS = 8_000
 MAX_MATERIAL_BYTES = 50 * 1024 * 1024
 
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"-----BEGIN [A-Z0-9 ]+ PRIVATE KEY-----[\s\S]+?-----END [A-Z0-9 ]+ PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
+    (re.compile(r"-----BEGIN [A-Z0-9 ]{1,32} PRIVATE KEY-----[\s\S]+?-----END [A-Z0-9 ]{1,32} PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
     (re.compile(r"\b(sk-[A-Za-z0-9_-]{20,})\b"), "[REDACTED_API_KEY]"),
     (re.compile(r"\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"\b(glpat-[A-Za-z0-9_-]{20,})\b"), "[REDACTED_GITLAB_TOKEN]"),
+    (re.compile(r"\b(hf_[A-Za-z0-9]{20,})\b"), "[REDACTED_HF_TOKEN]"),
+    (re.compile(r"\b((?:AKIA|ASIA)[0-9A-Z]{16})\b"), "[REDACTED_AWS_KEY]"),
     (re.compile(r"\b(xox[baprs]-[A-Za-z0-9-]{16,})\b"), "[REDACTED_SLACK_TOKEN]"),
     (re.compile(r"\b(AIza[0-9A-Za-z_-]{30,})\b"), "[REDACTED_GOOGLE_KEY]"),
-    (re.compile(r"(?i)(authorization\s*:\s*bearer\s+)[A-Za-z0-9._~+/=-]{16,}"), r"\1[REDACTED_TOKEN]"),
+    (re.compile(r"(?i)(authorization\s*:\s*(?:bearer|basic)\s+)[A-Za-z0-9._~+/=-]{12,}"), r"\1[REDACTED_TOKEN]"),
 )
 
 

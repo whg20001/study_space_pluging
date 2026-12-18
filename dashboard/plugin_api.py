@@ -44,8 +44,70 @@ extractor = _core("extractor")
 evolution = _core("evolution")
 digest = _core("digest")
 bot = _core("bot")
+graph_mod = _core("graph")
 
 router = APIRouter()
+
+_ACTIVE_UNSAFE_DOWNLOAD_MIMES = frozenset({
+    "text/html",
+    "application/xhtml+xml",
+    "image/svg+xml",
+    "text/javascript",
+    "application/javascript",
+    "application/ecmascript",
+    "application/xml",
+    "text/xml",
+})
+_UPLOAD_CHUNK_BYTES = 1024 * 1024
+_MAX_UPLOAD_BYTES = int(cas_mod.MAX_MATERIAL_BYTES)
+
+
+def _check_content_length_header(request: Request, *, max_bytes: int) -> None:
+    raw = request.headers.get("content-length")
+    if not raw:
+        return
+    try:
+        length = int(raw)
+    except ValueError:
+        return
+    if length > max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Upload exceeds maximum allowed size of {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
+        )
+
+
+async def _read_bounded_upload(upload_obj: Any, *, max_bytes: int) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload_obj.read(_UPLOAD_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Upload exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+async def _read_bounded_stream(request: Request, *, max_bytes: int) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        if not chunk:
+            continue
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Upload exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 # ── Request Models ───────────────────────────────────────────────────────
@@ -199,9 +261,10 @@ def api_update_space(space_id: str, body: UpdateSpaceBody) -> dict[str, Any]:
 @router.delete("/spaces/{space_id}")
 def api_delete_space(space_id: str) -> dict[str, Any]:
     _require_space(space_id)
-    deleted = store.delete_space(space_id)
-    if deleted:
-        shutil.rmtree(paths_mod.space_dir(space_id), ignore_errors=True)
+    with digest._space_lock(space_id):
+        deleted = store.delete_space(space_id)
+        if deleted:
+            shutil.rmtree(paths_mod.space_dir(space_id), ignore_errors=True)
     return {"deleted": deleted, "space_id": space_id}
 
 
@@ -269,6 +332,7 @@ async def api_upload_material(space_id: str, request: Request) -> dict[str, Any]
 
     try:
         if "multipart/form-data" in content_type:
+            _check_content_length_header(request, max_bytes=_MAX_UPLOAD_BYTES + 2 * 1024 * 1024)
             form = await request.form()
             upload_obj = None
             override_name = None
@@ -283,24 +347,55 @@ async def api_upload_material(space_id: str, request: Request) -> dict[str, Any]
             filename = override_name or getattr(upload_obj, "filename", None) or "material.bin"
             mime = getattr(upload_obj, "content_type", None) or "application/octet-stream"
             try:
-                raw_bytes = await upload_obj.read()
+                raw_bytes = await _read_bounded_upload(upload_obj, max_bytes=_MAX_UPLOAD_BYTES)
             finally:
                 if hasattr(upload_obj, "close"):
                     await upload_obj.close()
         elif "application/json" in content_type:
-            payload = await request.json()
+            # Base64 expands payload by ~4/3x; reject oversized JSON before parsing into RAM
+            max_json_bytes = int(_MAX_UPLOAD_BYTES * 4 / 3) + 1024 * 1024
+            _check_content_length_header(request, max_bytes=max_json_bytes)
+            raw_json_body = await _read_bounded_stream(request, max_bytes=max_json_bytes)
+            try:
+                import json as _json
+
+                payload = _json.loads(raw_json_body.decode("utf-8"))
+            except Exception:
+                raise HTTPException(status_code=400, detail="Invalid JSON upload body")
+            if not isinstance(payload, dict):
+                raise HTTPException(status_code=400, detail="JSON upload body must be an object")
             filename = str(payload.get("filename") or "note.md")
             mime = str(payload.get("mime") or "application/octet-stream")
             if payload.get("content_base64"):
-                raw_bytes = base64.b64decode(payload["content_base64"])
+                b64_str = str(payload["content_base64"]).strip()
+                if len(b64_str) > int(_MAX_UPLOAD_BYTES * 4 / 3) + 16:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Upload exceeds maximum allowed size of {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
+                    )
+                try:
+                    raw_bytes = base64.b64decode(b64_str, validate=True)
+                except Exception:
+                    raise HTTPException(status_code=400, detail="Invalid base64 payload")
+                if len(raw_bytes) > _MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Upload exceeds maximum allowed size of {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
+                    )
             elif isinstance(payload.get("text"), str):
                 raw_bytes = payload["text"].encode("utf-8")
+                if len(raw_bytes) > _MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Upload exceeds maximum allowed size of {_MAX_UPLOAD_BYTES // (1024 * 1024)} MB",
+                    )
                 if mime == "application/octet-stream":
                     mime = "text/markdown" if filename.endswith(".md") else "text/plain"
             else:
                 raise HTTPException(status_code=400, detail="Provide content_base64 or text")
         else:
-            raw_bytes = await request.body()
+            _check_content_length_header(request, max_bytes=_MAX_UPLOAD_BYTES)
+            raw_bytes = await _read_bounded_stream(request, max_bytes=_MAX_UPLOAD_BYTES)
             filename = request.headers.get("x-filename") or "material.bin"
             mime = content_type.split(";")[0].strip() or "application/octet-stream"
 
@@ -331,10 +426,14 @@ def api_download_material(space_id: str, material_id: str) -> FileResponse:
     target = paths_mod.resolve_safe_space_path(paths_mod.space_dir(space_id), material["stored_rel_path"])
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Material file missing on disk")
+    raw_mime = str(material.get("mime") or "application/octet-stream").lower().split(";")[0].strip()
+    safe_mime = "application/octet-stream" if raw_mime in _ACTIVE_UNSAFE_DOWNLOAD_MIMES else raw_mime
     return FileResponse(
         path=str(target),
-        media_type=material["mime"] or "application/octet-stream",
+        media_type=safe_mime,
         filename=material["original_name"],
+        content_disposition_type="attachment",
+        headers={"X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -434,6 +533,15 @@ def api_get_wiki(space_id: str) -> dict[str, Any]:
         "index_content": evolution.read_wiki_file(space_id, "wiki/INDEX.md") or "",
         "skills": store.list_skills(space_id),
     }
+
+
+@router.get("/spaces/{space_id}/graph")
+def api_get_graph(space_id: str) -> dict[str, Any]:
+    _require_space(space_id)
+    try:
+        return graph_mod.build_space_graph(space_id)
+    except Exception as exc:
+        raise _translate_error(exc)
 
 
 @router.get("/spaces/{space_id}/wiki/file")

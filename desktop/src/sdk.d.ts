@@ -242,6 +242,32 @@ declare module '@hermes/plugin-sdk' {
   export const Textarea: React.ComponentType<React.TextareaHTMLAttributes<HTMLTextAreaElement>>
   export const Switch: React.ComponentType<{ checked?: boolean; onCheckedChange?: (checked: boolean) => void; disabled?: boolean }>
   export const Tip: React.ComponentType<{ label: string; children: React.ReactNode }>
+  export const DropdownMenu: React.ComponentType<{
+    open?: boolean
+    defaultOpen?: boolean
+    onOpenChange?: (open: boolean) => void
+    modal?: boolean
+    children?: React.ReactNode
+  }>
+  export const DropdownMenuTrigger: React.ComponentType<
+    React.ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean; children?: React.ReactNode }
+  >
+  export const DropdownMenuContent: React.ComponentType<
+    React.HTMLAttributes<HTMLDivElement> & {
+      align?: 'start' | 'center' | 'end'
+      side?: 'top' | 'right' | 'bottom' | 'left'
+      sideOffset?: number
+      avoidCollisions?: boolean
+    }
+  >
+  export const DropdownMenuItem: React.ComponentType<
+    React.HTMLAttributes<HTMLDivElement> & {
+      disabled?: boolean
+      variant?: 'default' | 'destructive'
+      onSelect?: (event: Event) => void
+    }
+  >
+  export const DropdownMenuSeparator: React.ComponentType<React.HTMLAttributes<HTMLDivElement>>
   export const MessageTextContent: React.ComponentType<{ text: string; media?: boolean; previewOnly?: boolean }>
   export const GlyphSpinner: React.ComponentType<{ className?: string; size?: string }>
 }

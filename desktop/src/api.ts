@@ -8,6 +8,7 @@ import type {
   SessionSpaceMapEntry,
   SpaceBotMessage,
   SpaceDetailResponse,
+  SpaceGraphResponse,
   StudyMaterial,
   StudyRevision,
   StudySkill,
@@ -48,6 +49,7 @@ export const studyKeys = {
   detail: (scope: string, spaceId: string) => ['study-spaces', scope, 'detail', spaceId] as const,
   wiki: (scope: string, spaceId: string) => ['study-spaces', scope, 'wiki', spaceId] as const,
   wikiFile: (scope: string, spaceId: string, path: string) => ['study-spaces', scope, 'wiki-file', spaceId, path] as const,
+  graph: (scope: string, spaceId: string) => ['study-spaces', scope, 'graph', spaceId] as const,
   revisions: (scope: string, spaceId: string) => ['study-spaces', scope, 'revisions', spaceId] as const,
   revisionDiff: (scope: string, spaceId: string, revNo: number) => ['study-spaces', scope, 'rev-diff', spaceId, revNo] as const,
   materialPage: (scope: string, spaceId: string, materialId: string, page: number) =>
@@ -55,12 +57,8 @@ export const studyKeys = {
   botMessages: (scope: string, spaceId: string) => ['study-spaces', scope, 'bot-messages', spaceId] as const,
 }
 
-export async function invalidateStudySpace(spaceId?: string | null): Promise<void> {
+export async function invalidateStudySpace(_spaceId?: string | null): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: studyKeys.all })
-  if (spaceId) {
-    // Also keeps specific space detail fresh immediately
-    await queryClient.invalidateQueries({ queryKey: ['study-spaces'] })
-  }
 }
 
 // ── Spaces & Sessions ────────────────────────────────────────────────────
@@ -161,6 +159,9 @@ export const getWiki = (spaceId: string) =>
   req<{ space: StudySpace; files: WikiFileEntry[]; index_content: string; skills: StudySkill[] }>(
     `/spaces/${encodeURIComponent(spaceId)}/wiki`
   )
+
+export const getSpaceGraph = (spaceId: string) =>
+  req<SpaceGraphResponse>(`/spaces/${encodeURIComponent(spaceId)}/graph`)
 
 export const readWikiFile = (spaceId: string, path: string) =>
   req<{ path: string; content: string }>(

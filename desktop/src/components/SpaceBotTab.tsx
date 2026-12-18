@@ -1,4 +1,4 @@
-import { Button, Codicon, GlyphSpinner, host, MessageTextContent, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
+import { Codicon, GlyphSpinner, host, MessageTextContent, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
 import { useEffect, useRef, useState } from 'react'
 import {
   clearBotMessages,
@@ -13,6 +13,7 @@ import {
 import type { CompanionAction } from '../assets/companionSprite'
 import { useT } from '../i18n'
 import {
+  $botFocusRequest,
   $digestingSpaces,
   $focusedRevisionNo,
   $pendingBotQuotes,
@@ -22,7 +23,9 @@ import {
   $wikiSubTab,
   clearBotQuotes,
   combineQuotesForBot,
+  type PendingBotQuoteItem,
   removeBotQuote,
+  removeBotQuotesByIds,
   setSpaceDigesting,
 } from '../state'
 import { CompanionAvatar } from './CompanionAvatar'
@@ -48,12 +51,49 @@ export function SpaceBotTab({
   const t = useT()
   const scope = useStudyScope()
   const pendingQuotes = useValue($pendingBotQuotes)
+  const botFocusReq = useValue($botFocusRequest)
   const digestingMap = useValue($digestingSpaces)
   const uploadingMap = useValue($uploadingSpaces)
   const [input, setInput] = useState('')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const copyTimerRef = useRef<number | null>(null)
   const isCompanion = mode === 'companion'
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = null
+      }
+    }
+  }, [])
+
+  const handleCopy = (msgId: string, text: string) => {
+    if (!navigator.clipboard?.writeText) return
+    void navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopiedId(msgId)
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current)
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null
+          setCopiedId(prev => (prev === msgId ? null : prev))
+        }, 1500)
+      })
+      .catch(() => {
+        // ignore clipboard permission denial
+      })
+  }
+
+  useEffect(() => {
+    if (botFocusReq.tick > 0 && (!botFocusReq.mode || botFocusReq.mode === mode)) {
+      textareaRef.current?.focus()
+    }
+  }, [botFocusReq, mode])
 
   useEffect(() => {
     const el = textareaRef.current
@@ -74,14 +114,16 @@ export function SpaceBotTab({
   }, [messages.length])
 
   const sendMut = useMutation({
-    mutationFn: (text: string) =>
+    mutationFn: (vars: { text: string; quotes: PendingBotQuoteItem[]; clearInput: boolean }) =>
       sendBotMessage(spaceId, {
-        message: text,
-        quote: combineQuotesForBot(pendingQuotes),
+        message: vars.text,
+        quote: combineQuotesForBot(vars.quotes),
       }),
-    onSuccess: async res => {
-      setInput('')
-      clearBotQuotes()
+    onSuccess: async (res, vars) => {
+      if (vars.clearInput) {
+        setInput(cur => (cur.trim() === vars.text ? '' : cur))
+      }
+      removeBotQuotesByIds(vars.quotes.map(q => q.id))
       await invalidateStudySpace(spaceId)
       if (res.revision) {
         host.notify({ kind: 'success', message: t('botRevUpdated', { rev: res.revision.rev_no }) })
@@ -127,7 +169,7 @@ export function SpaceBotTab({
   const handleSubmit = () => {
     const clean = input.trim()
     if (!clean || sendMut.isPending) return
-    sendMut.mutate(clean)
+    sendMut.mutate({ text: clean, quotes: [...pendingQuotes], clearInput: true })
   }
 
   const handleClear = () => {
@@ -183,165 +225,228 @@ export function SpaceBotTab({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-            <Button
-              size="xs"
-              variant="secondary"
+            <button
+              className="ss-btn ss-btn--pill"
               disabled={digestMut.isPending}
               onClick={() => digestMut.mutate()}
               type="button"
             >
-              <Codicon name="sync" size="0.75rem" />
+              <span className={digestMut.isPending ? 'ss-spin' : undefined} style={{ display: 'inline-flex' }}>
+                <Codicon name="sync" size="0.76rem" />
+              </span>
               {digestMut.isPending ? t('botDigesting') : t('botDigestAll')}
-            </Button>
+            </button>
             {quickPrompts.map(qp => (
-              <Button
+              <button
                 key={qp.label}
-                size="xs"
-                variant="ghost"
+                className="ss-btn"
                 disabled={sendMut.isPending}
-                onClick={() => sendMut.mutate(qp.text)}
+                onClick={() => sendMut.mutate({ text: qp.text, quotes: [...pendingQuotes], clearInput: false })}
                 type="button"
               >
                 {qp.label}
-              </Button>
+              </button>
             ))}
           </div>
           {messages.length > 0 && (
-            <Button
-              size="xs"
-              variant="ghost"
+            <button
+              className="ss-btn ss-btn--icon ss-btn--icon-danger"
               title={t('companionClearTip')}
               disabled={clearMut.isPending}
               onClick={handleClear}
               type="button"
             >
-              <Codicon name="clear-all" size="0.8rem" />
-            </Button>
+              <Codicon name="clear-all" size="0.82rem" />
+            </button>
           )}
         </div>
       )}
 
-      <div className="ss-scroll" style={{ padding: isCompanion ? '6px 14px 12px' : '14px' }}>
-        {msgsQuery.isLoading ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16 }}>
-            <GlyphSpinner />
-            <span className="ss-muted">{t('wikiLoading')}</span>
-          </div>
-        ) : messages.length === 0 ? (
-          isCompanion ? (
-            <div className="ss-subtle" style={{ textAlign: 'center', padding: '10px 14px', lineHeight: 1.6 }}>
-              {t('botEmptySidebar', { name: spaceName })}
+      <div className="ss-scroll ss-bot-transcript">
+        <div className={`ss-bot-column${isCompanion ? ' ss-bot-column--companion' : ''}`}>
+          {msgsQuery.isLoading ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 }}>
+              <GlyphSpinner />
+              <span className="ss-muted">{t('wikiLoading')}</span>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="ss-bot-empty">
+              {isCompanion ? t('botEmptySidebar', { name: spaceName }) : t('botEmptyFull', { name: spaceName })}
             </div>
           ) : (
-            <div className="ss-box ss-muted" style={{ textAlign: 'center', padding: 20 }}>
-              {t('botEmptyFull', { name: spaceName })}
-            </div>
-          )
-        ) : (
-          messages.map(m => (
-            <div key={m.msg_id} className={`ss-bot-msg ss-bot-msg--${m.role}`}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span className="ss-subtle" style={{ fontWeight: 600 }}>
-                  {m.role === 'user' ? t('botRoleUser') : isCompanion ? t('botRoleCompanion') : `@Bot · ${spaceName}`}
-                </span>
-                <span className="ss-subtle">{m.created_at.slice(11, 16)}</span>
-              </div>
-              {m.quote && m.quote.text && (
-                <div className="ss-quote-block">
-                  <div className="ss-subtle" style={{ marginBottom: 2 }}>
-                    {t('botQuotedFrom', { label: m.quote.source_label || t('quoteDefaultLabel') })}
+            messages.map(m => {
+              const roleLabel =
+                m.role === 'user' ? t('botRoleUser') : isCompanion ? t('botRoleCompanion') : `@Bot · ${spaceName}`
+              const timeLabel = m.created_at.slice(11, 16)
+              const isUser = m.role === 'user'
+
+              if (isUser) {
+                return (
+                  <div
+                    key={m.msg_id}
+                    className="ss-bot-turn ss-bot-turn--user"
+                    data-ss-quote-context="bot"
+                    data-ss-quote-source={roleLabel}
+                    data-ss-bot-mode={mode}
+                  >
+                    <span className="ss-bot-turn-time" data-ss-no-quote="true">
+                      {timeLabel}
+                    </span>
+                    <div className="ss-bot-user-bubble ss-selectable" data-selectable-text="true" dir="auto">
+                      {m.quote && m.quote.text && (
+                        <div className="ss-quote-block">
+                          <div className="ss-subtle" style={{ marginBottom: 2 }}>
+                            {t('botQuotedFrom', { label: m.quote.source_label || t('quoteDefaultLabel') })}
+                          </div>
+                          <div style={{ whiteSpace: 'pre-wrap' }}>{m.quote.text.slice(0, 260)}</div>
+                        </div>
+                      )}
+                      <MessageTextContent text={m.content} />
+                    </div>
                   </div>
-                  <div style={{ whiteSpace: 'pre-wrap' }}>{m.quote.text.slice(0, 260)}</div>
-                </div>
-              )}
-              <MessageTextContent text={m.content} />
-              {m.role === 'assistant' && m.revision_no && (
+                )
+              }
+
+              const hasRevision = Boolean(m.revision_no)
+              const isCopied = copiedId === m.msg_id
+              return (
                 <div
-                  style={{
-                    marginTop: 8,
-                    paddingTop: 6,
-                    borderTop: '1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary))',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                  }}
+                  key={m.msg_id}
+                  className="ss-bot-turn ss-bot-turn--assistant"
+                  data-ss-quote-context="bot"
+                  data-ss-quote-source={roleLabel}
+                  data-ss-bot-mode={mode}
                 >
-                  <span className="ss-pill ss-pill--ok">
-                    <Codicon name="git-commit" size="0.72rem" />
-                    {t('botRevCommitted', { rev: m.revision_no })}
-                  </span>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      onClick={() => handleInspectRevision(m.revision_no!)}
-                      type="button"
-                    >
-                      {t('botViewDiff')}
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      disabled={undoRevMut.isPending}
-                      onClick={() => undoRevMut.mutate(m.revision_no!)}
-                      type="button"
-                    >
-                      {t('botUndo')}
-                    </Button>
+                  <div className="ss-bot-assistant-body ss-selectable" data-selectable-text="true" dir="auto">
+                    <MessageTextContent text={m.content} />
+                  </div>
+                  <div
+                    className={`ss-bot-msg-foot${hasRevision ? ' ss-bot-receipt' : ' ss-bot-msg-foot--hover'}`}
+                    data-ss-no-quote="true"
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {hasRevision && (
+                        <span className="ss-pill ss-pill--ok">
+                          <Codicon name="git-commit" size="0.72rem" />
+                          {t('botRevCommitted', { rev: m.revision_no! })}
+                        </span>
+                      )}
+                      <button
+                        className="ss-btn ss-btn--icon-sm"
+                        title={isCopied ? t('botCopied') : t('botCopy')}
+                        aria-label={isCopied ? t('botCopied') : t('botCopy')}
+                        onClick={() => handleCopy(m.msg_id, m.content)}
+                        type="button"
+                      >
+                        {isCopied ? (
+                          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path
+                              d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        ) : (
+                          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <rect
+                              x="5.5"
+                              y="5.5"
+                              width="7.5"
+                              height="8.5"
+                              rx="1.5"
+                              stroke="currentColor"
+                              strokeWidth="1.25"
+                            />
+                            <path
+                              d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H4.5A1.5 1.5 0 0 0 3 3.5V10A1.5 1.5 0 0 0 4.5 11.5H5.5"
+                              stroke="currentColor"
+                              strokeWidth="1.25"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        )}
+                      </button>
+                      <span className="ss-bot-turn-time">{timeLabel}</span>
+                    </div>
+
+                    {hasRevision && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <button
+                          className="ss-btn ss-btn--sm"
+                          onClick={() => handleInspectRevision(m.revision_no!)}
+                          type="button"
+                        >
+                          <Codicon name="history" size="0.72rem" />
+                          {t('botViewDiff')}
+                        </button>
+                        <button
+                          className="ss-btn ss-btn--sm ss-btn--danger"
+                          disabled={undoRevMut.isPending}
+                          onClick={() => undoRevMut.mutate(m.revision_no!)}
+                          type="button"
+                        >
+                          <Codicon name="discard" size="0.72rem" />
+                          {t('botUndo')}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
-              )}
+              )
+            })
+          )}
+          {sendMut.isPending && (
+            <div className="ss-bot-thinking">
+              <GlyphSpinner />
+              <span>{isCompanion ? t('botThinkingSidebar') : t('botThinkingFull')}</span>
             </div>
-          ))
-        )}
-        {sendMut.isPending && (
-          <div className="ss-bot-msg ss-bot-msg--assistant" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <GlyphSpinner />
-            <span className="ss-muted">{isCompanion ? t('botThinkingSidebar') : t('botThinkingFull')}</span>
-          </div>
-        )}
-        <div ref={bottomRef} />
+          )}
+          <div ref={bottomRef} />
+        </div>
       </div>
 
-      <div className="ss-bot-composer-wrap">
-        <QuotePillChip
-          quotes={pendingQuotes}
-          onRemoveOne={removeBotQuote}
-          onClearAll={clearBotQuotes}
-        />
-        <div className="ss-bot-composer-card">
-          <textarea
-            ref={textareaRef}
-            className="ss-bot-textarea"
-            rows={1}
-            title={t('botSendTip')}
-            placeholder={isCompanion ? t('botPlaceholderSidebar') : t('botPlaceholderFull')}
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                handleSubmit()
-              }
-            }}
+      <div className={`ss-bot-composer-wrap${isCompanion ? ' ss-bot-composer-wrap--companion' : ''}`}>
+        <div className="ss-bot-composer-inner">
+          <QuotePillChip
+            quotes={pendingQuotes}
+            onRemoveOne={removeBotQuote}
+            onClearAll={clearBotQuotes}
           />
-          <button
-            className="ss-bot-send-btn"
-            aria-label={t('botSendTip')}
-            title={t('botSendTip')}
-            disabled={!input.trim() || sendMut.isPending}
-            onClick={handleSubmit}
-            type="button"
-          >
-            {sendMut.isPending ? (
-              <span className="ss-spin">
-                <Codicon name="sync" size="0.82rem" />
-              </span>
-            ) : (
-              <Codicon name="arrow-up" size="0.92rem" />
-            )}
-          </button>
+          <div className="ss-bot-composer-card">
+            <textarea
+              ref={textareaRef}
+              className="ss-bot-textarea"
+              rows={1}
+              title={t('botSendTip')}
+              placeholder={isCompanion ? t('botPlaceholderSidebar') : t('botPlaceholderFull')}
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  handleSubmit()
+                }
+              }}
+            />
+            <button
+              className="ss-bot-send-btn"
+              aria-label={t('botSendTip')}
+              title={t('botSendTip')}
+              disabled={!input.trim() || sendMut.isPending}
+              onClick={handleSubmit}
+              type="button"
+            >
+              {sendMut.isPending ? (
+                <span className="ss-spin">
+                  <Codicon name="sync" size="0.82rem" />
+                </span>
+              ) : (
+                <Codicon name="arrow-up" size="0.92rem" />
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { Button, Codicon, GlyphSpinner, host, MessageTextContent, Switch, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
+import { Codicon, GlyphSpinner, host, MessageTextContent, Switch, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
 import { useEffect, useState } from 'react'
 import {
   getRevisionDiff,
@@ -14,7 +14,7 @@ import {
   useStudyScope,
 } from '../api'
 import { useT } from '../i18n'
-import { $focusedRevisionNo, $wikiSubTab } from '../state'
+import { $focusedRevisionNo, $focusedWikiPath, $wikiSubTab } from '../state'
 import type { StudyRevision } from '../types'
 
 interface Props {
@@ -30,7 +30,7 @@ function formatShortTime(iso: string): string {
 function UnifiedDiffView({ diff }: { diff: string }) {
   const lines = (diff || '').split('\n')
   return (
-    <div className="ss-diff">
+    <div className="ss-diff ss-selectable" data-selectable-text="true">
       {lines.map((line, i) => {
         let cls = 'ss-diff-line'
         if (line.startsWith('+') && !line.startsWith('+++')) cls += ' ss-diff-line--add'
@@ -102,19 +102,17 @@ function RevisionAccordionItem({
           </div>
         </div>
 
-        <Button
-          size="xs"
-          variant="ghost"
+        <button
+          className="ss-btn ss-btn--sm"
           onClick={e => {
             e.stopPropagation()
             onToggle()
           }}
           type="button"
-          style={{ flexShrink: 0 }}
         >
-          <Codicon name={expanded ? 'chevron-up' : 'chevron-down'} size="0.8rem" />
+          <Codicon name={expanded ? 'chevron-up' : 'chevron-down'} size="0.78rem" />
           {expanded ? t('revCollapse') : t('revExpand')}
-        </Button>
+        </button>
       </div>
 
       {expanded && (
@@ -125,9 +123,8 @@ function RevisionAccordionItem({
               {rev.reverted_from_rev ? t('revMetaRollback', { from: rev.reverted_from_rev }) : ''}
             </span>
             <div style={{ display: 'flex', gap: 6 }}>
-              <Button
-                size="xs"
-                variant="outline"
+              <button
+                className="ss-btn ss-btn--sm ss-btn--danger"
                 disabled={mutating}
                 onClick={() => {
                   if (window.confirm(t('revRevertConfirm', { rev: rev.rev_no }))) {
@@ -136,12 +133,11 @@ function RevisionAccordionItem({
                 }}
                 type="button"
               >
-                <Codicon name="discard" size="0.75rem" />
+                <Codicon name="discard" size="0.72rem" />
                 {t('revRevert')}
-              </Button>
-              <Button
-                size="xs"
-                variant="secondary"
+              </button>
+              <button
+                className="ss-btn ss-btn--sm ss-btn--pill"
                 disabled={mutating}
                 onClick={() => {
                   if (window.confirm(t('revRestoreConfirm', { rev: rev.rev_no }))) {
@@ -150,9 +146,9 @@ function RevisionAccordionItem({
                 }}
                 type="button"
               >
-                <Codicon name="history" size="0.75rem" />
+                <Codicon name="history" size="0.72rem" />
                 {t('revRestore')}
-              </Button>
+              </button>
             </div>
           </div>
 
@@ -187,6 +183,7 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
   const scope = useStudyScope()
   const subTab = useValue($wikiSubTab)
   const focusedRev = useValue($focusedRevisionNo)
+  const focusedWikiPath = useValue($focusedWikiPath)
 
   const [activePath, setActivePath] = useState('wiki/INDEX.md')
   const [editing, setEditing] = useState(false)
@@ -195,6 +192,15 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
   const [newPageSlug, setNewPageSlug] = useState('')
   const [creatingPage, setCreatingPage] = useState(false)
   const [expandedRevs, setExpandedRevs] = useState<Record<number, boolean>>({})
+
+  useEffect(() => {
+    if (focusedWikiPath) {
+      setActivePath(focusedWikiPath)
+      setEditing(false)
+      $wikiSubTab.set('files')
+      $focusedWikiPath.set(null)
+    }
+  }, [focusedWikiPath])
 
   useEffect(() => {
     if (focusedRev !== null) {
@@ -340,14 +346,14 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
                 {f.path.replace(/^wiki\//, '')}
               </button>
             ))}
-            <Button size="xs" variant="ghost" onClick={() => setCreatingPage(v => !v)} type="button">
-              <Codicon name="add" size="0.75rem" />
+            <button className="ss-btn ss-btn--sm" onClick={() => setCreatingPage(v => !v)} type="button">
+              <Codicon name="add" size="0.72rem" />
               {t('wikiNewPage')}
-            </Button>
+            </button>
           </div>
 
           {creatingPage && (
-            <div className="ss-box" style={{ display: 'flex', gap: 6 }}>
+            <div className="ss-box" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <input
                 className="ss-input-native"
                 placeholder={t('wikiNewPagePlaceholder')}
@@ -357,15 +363,14 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
                   if (e.key === 'Enter' && newPageSlug.trim()) createPageMut.mutate(newPageSlug)
                 }}
               />
-              <Button
-                size="xs"
-                variant="default"
+              <button
+                className="ss-btn ss-btn--primary"
                 disabled={!newPageSlug.trim() || createPageMut.isPending}
                 onClick={() => createPageMut.mutate(newPageSlug)}
                 type="button"
               >
                 {t('wikiCreate')}
-              </Button>
+              </button>
             </div>
           )}
 
@@ -375,9 +380,8 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
                 {activePath}
               </span>
               {!editing ? (
-                <Button
-                  size="xs"
-                  variant="secondary"
+                <button
+                  className="ss-btn ss-btn--sm ss-btn--pill"
                   disabled={!fileQuery.data}
                   onClick={() => {
                     setDraftContent(fileQuery.data?.content ?? '')
@@ -385,17 +389,17 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
                   }}
                   type="button"
                 >
-                  <Codicon name="edit" size="0.75rem" />
+                  <Codicon name="edit" size="0.72rem" />
                   {t('wikiEdit')}
-                </Button>
+                </button>
               ) : (
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <Button size="xs" variant="ghost" onClick={() => setEditing(false)} type="button">
+                  <button className="ss-btn ss-btn--sm" onClick={() => setEditing(false)} type="button">
                     {t('wikiCancel')}
-                  </Button>
-                  <Button size="xs" variant="default" disabled={saveMut.isPending} onClick={() => saveMut.mutate()} type="button">
+                  </button>
+                  <button className="ss-btn ss-btn--sm ss-btn--primary" disabled={saveMut.isPending} onClick={() => saveMut.mutate()} type="button">
                     {saveMut.isPending ? t('wikiSaving') : t('wikiSave')}
-                  </Button>
+                  </button>
                 </div>
               )}
             </div>
@@ -420,7 +424,14 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
                 />
               </div>
             ) : fileQuery.data ? (
-              <MessageTextContent text={fileQuery.data.content} />
+              <div
+                className="ss-selectable ss-prose-scale"
+                data-selectable-text="true"
+                data-ss-quote-context="doc"
+                data-ss-quote-source={activePath}
+              >
+                <MessageTextContent text={fileQuery.data.content} />
+              </div>
             ) : (
               <div className="ss-muted">{t('wikiNotFound', { path: activePath })}</div>
             )}
@@ -451,9 +462,8 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
                 </div>
                 {sk.description && <div className="ss-muted">{sk.description}</div>}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 2 }}>
-                  <Button
-                    size="xs"
-                    variant="ghost"
+                  <button
+                    className="ss-btn ss-btn--sm"
                     onClick={() => {
                       setActivePath(`skills/${sk.slug}/SKILL.md`)
                       setEditing(false)
@@ -462,21 +472,20 @@ export function SpaceWikiTab({ spaceId, revisions }: Props) {
                     type="button"
                   >
                     {t('skillsView')}
-                  </Button>
+                  </button>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     {sk.promoted_skill_name && (
                       <span className="ss-pill ss-pill--ok">{t('skillsPromoted', { name: sk.promoted_skill_name })}</span>
                     )}
-                    <Button
-                      size="xs"
-                      variant="secondary"
+                    <button
+                      className="ss-btn ss-btn--sm ss-btn--pill"
                       disabled={promoteSkillMut.isPending}
                       onClick={() => promoteSkillMut.mutate(sk.slug)}
                       type="button"
                     >
-                      <Codicon name="rocket" size="0.75rem" />
+                      <Codicon name="rocket" size="0.72rem" />
                       {sk.promoted_skill_name ? t('skillsRepromote') : t('skillsPromote')}
-                    </Button>
+                    </button>
                   </div>
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import { Button, Codicon, GlyphSpinner, host, MessageTextContent, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
+import { Codicon, GlyphSpinner, host, MessageTextContent, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
 import { useEffect, useRef, useState } from 'react'
 import {
   analyzeMaterialPage,
@@ -72,10 +72,12 @@ function displayBookTitle(material: StudyMaterial): string {
   return name
 }
 
+const MAX_MATERIAL_UPLOAD_BYTES = 50 * 1024 * 1024
+
 interface UploadModalProps {
   uploading: boolean
   onClose: () => void
-  onUpload: (files: File[]) => Promise<void>
+  onUpload: (files: File[]) => Promise<File[]>
 }
 
 function UploadMaterialModal({ uploading, onClose, onUpload }: UploadModalProps) {
@@ -86,7 +88,15 @@ function UploadMaterialModal({ uploading, onClose, onUpload }: UploadModalProps)
 
   const appendFiles = (list: FileList | null) => {
     if (!list || list.length === 0) return
-    const incoming = Array.from(list)
+    const incoming: File[] = []
+    for (const f of Array.from(list)) {
+      if (f.size > MAX_MATERIAL_UPLOAD_BYTES) {
+        host.notify({ kind: 'warning', message: t('matFileTooLarge', { name: f.name }) })
+        continue
+      }
+      incoming.push(f)
+    }
+    if (incoming.length === 0) return
     setQueuedFiles(prev => {
       const seen = new Set(prev.map(f => `${f.name}:${f.size}:${f.lastModified}`))
       const next = [...prev]
@@ -107,9 +117,13 @@ function UploadMaterialModal({ uploading, onClose, onUpload }: UploadModalProps)
 
   const handleConfirm = () => {
     if (queuedFiles.length === 0 || uploading) return
-    void onUpload(queuedFiles).then(() => {
-      setQueuedFiles([])
-      onClose()
+    void onUpload(queuedFiles).then(failed => {
+      if (failed.length === 0) {
+        setQueuedFiles([])
+        onClose()
+      } else {
+        setQueuedFiles(failed)
+      }
     })
   }
 
@@ -123,15 +137,15 @@ function UploadMaterialModal({ uploading, onClose, onUpload }: UploadModalProps)
       <div className="ss-upload-modal" onClick={e => e.stopPropagation()}>
         <div className="ss-upload-modal-head">
           <div className="ss-upload-modal-title">{t('matModalTitle')}</div>
-          <Button
-            size="xs"
-            variant="ghost"
+          <button
+            className="ss-btn ss-btn--icon"
             disabled={uploading}
+            title={t('close')}
             onClick={onClose}
             type="button"
           >
-            <Codicon name="close" size="0.95rem" />
-          </Button>
+            <Codicon name="close" size="0.9rem" />
+          </button>
         </div>
 
         <div className="ss-upload-modal-section">{t('matModalSection')}</div>
@@ -581,7 +595,12 @@ function MaterialReaderModal({ spaceId, scope, material, initialPage, onClose, o
                   alt={`${material.original_name} p.${page}`}
                 />
               ) : pageQuery.data.text ? (
-                <div className="ss-reader-doc-sheet">
+                <div
+                  className="ss-reader-doc-sheet ss-selectable ss-prose-scale"
+                  data-selectable-text="true"
+                  data-ss-quote-context="doc"
+                  data-ss-quote-source={`${material.original_name} p.${page}`}
+                >
                   {material.kind === 'markdown' ? (
                     <MessageTextContent text={pageQuery.data.text} />
                   ) : (
@@ -613,15 +632,14 @@ function MaterialReaderModal({ spaceId, scope, material, initialPage, onClose, o
                   />
                   {t('matAiSaveWiki')}
                 </label>
-                <Button
-                  size="xs"
-                  variant="default"
+                <button
+                  className="ss-btn ss-btn--sm ss-btn--primary"
                   disabled={analyzeMut.isPending}
                   onClick={() => analyzeMut.mutate({ force: Boolean(analysisText && customPrompt.trim()) })}
                   type="button"
                 >
                   {analyzeMut.isPending ? t('matAiRunning') : analysisText ? t('matAiRerun') : t('matAiRun')}
-                </Button>
+                </button>
               </div>
             </div>
             <input
@@ -631,7 +649,13 @@ function MaterialReaderModal({ spaceId, scope, material, initialPage, onClose, o
               onChange={e => setCustomPrompt(e.target.value)}
             />
             {analysisText && (
-              <div style={{ paddingTop: 6, borderTop: '1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary))' }}>
+              <div
+                className="ss-selectable ss-prose-scale"
+                data-selectable-text="true"
+                data-ss-quote-context="doc"
+                data-ss-quote-source={`${material.original_name} p.${page} AI`}
+                style={{ paddingTop: 6, borderTop: '1px solid var(--portal-stroke-divider, var(--ui-stroke-tertiary))' }}
+              >
                 <MessageTextContent text={analysisText} />
               </div>
             )}
@@ -688,15 +712,21 @@ export function SpaceMaterialsTab({
     onError: err => host.notifyError(err, t('matUploadFail')),
   })
 
-  const handleBatchUpload = async (files: File[]) => {
+  const handleBatchUpload = async (files: File[]): Promise<File[]> => {
     setBatchUploading(true)
+    const failed: File[] = []
     try {
       for (const f of files) {
-        await uploadMut.mutateAsync(f)
+        try {
+          await uploadMut.mutateAsync(f)
+        } catch {
+          failed.push(f)
+        }
       }
     } finally {
       setBatchUploading(false)
     }
+    return failed
   }
 
   const deleteMut = useMutation({

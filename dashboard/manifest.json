@@ -3,7 +3,7 @@
   "label": "Study Spaces",
   "description": "Multi-session learning spaces with shared materials, PDF page preview & analysis, CAS-versioned Wiki, space @Bot, and auto-digest",
   "icon": "BookOpen",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "tab": {
     "path": "/study-spaces",
     "position": "after:sessions",

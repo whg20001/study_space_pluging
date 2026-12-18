@@ -37,29 +37,75 @@ import {
   clearMainQuotes,
   COMPANION_PANE_ID,
   formatQuoteMarkdown,
+  type LiveSelectionContext,
   type LiveSelectionState,
   openCompanionPane,
   registerCompanionControls,
+  requestBotFocus,
 } from './state'
 import { injectPluginStyles } from './styles'
 
 const POPOVER_ID = 'hermes-study-spaces-selection-popover'
 
-function isEditableOrPluginNode(node: Node | null): boolean {
+interface SelectionTarget {
+  context: LiveSelectionContext
+  sourceLabel: string
+  botMode?: 'full' | 'companion'
+}
+
+function isEditableOrPopover(node: Node | null): boolean {
   let el: HTMLElement | null = node instanceof HTMLElement ? node : node?.parentElement ?? null
   while (el) {
     const tag = el.tagName
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable) return true
-    if (
-      el.id === POPOVER_ID ||
-      el.classList?.contains('ss-root') ||
-      el.classList?.contains('ss-modal-backdrop')
-    ) {
-      return true
-    }
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable) return true
+    if (el.id === POPOVER_ID) return true
     el = el.parentElement
   }
   return false
+}
+
+function classifySelectionNode(node: Node | null): SelectionTarget | null {
+  let el: HTMLElement | null = node instanceof HTMLElement ? node : node?.parentElement ?? null
+  let quoteMatch: SelectionTarget | null = null
+  let inPluginChrome = false
+
+  while (el) {
+    const tag = el.tagName
+    if (
+      tag === 'INPUT' ||
+      tag === 'TEXTAREA' ||
+      tag === 'SELECT' ||
+      tag === 'BUTTON' ||
+      el.isContentEditable ||
+      el.id === POPOVER_ID ||
+      el.dataset?.ssNoQuote === 'true'
+    ) {
+      return null
+    }
+    if (!quoteMatch) {
+      const qCtx = el.dataset?.ssQuoteContext
+      if (qCtx === 'bot' || qCtx === 'doc') {
+        const rawMode = el.dataset?.ssBotMode
+        quoteMatch = {
+          context: qCtx,
+          sourceLabel: el.dataset?.ssQuoteSource || t('selectSourceLabel'),
+          botMode: rawMode === 'full' || rawMode === 'companion' ? rawMode : undefined,
+        }
+      }
+    }
+    if (
+      el.classList?.contains('ss-root') ||
+      el.classList?.contains('ss-modal-backdrop') ||
+      el.classList?.contains('ss-reader-backdrop')
+    ) {
+      inPluginChrome = true
+    }
+    el = el.parentElement
+  }
+
+  if (quoteMatch) return quoteMatch
+  if (inPluginChrome) return null
+  return { context: 'main', sourceLabel: t('selectSourceLabel') }
 }
 
 function mountSelectionPopover(): () => void {
@@ -75,15 +121,15 @@ function mountSelectionPopover(): () => void {
   }
 
   let el: HTMLDivElement | null = null
-  let addToChatBtn: HTMLButtonElement | null = null
-  let askSideBtn: HTMLButtonElement | null = null
+  let primaryBtn: HTMLButtonElement | null = null
+  let secondaryBtn: HTMLButtonElement | null = null
 
   const removeEl = () => {
     if (el) {
       el.remove()
       el = null
-      addToChatBtn = null
-      askSideBtn = null
+      primaryBtn = null
+      secondaryBtn = null
     }
   }
 
@@ -101,15 +147,35 @@ function mountSelectionPopover(): () => void {
         e.stopPropagation()
       })
 
-      addToChatBtn = document.createElement('button')
-      addToChatBtn.type = 'button'
-      addToChatBtn.className = 'ss-sel-popover-btn'
-      addToChatBtn.addEventListener('click', e => {
+      primaryBtn = document.createElement('button')
+      primaryBtn.type = 'button'
+      primaryBtn.className = 'ss-sel-popover-btn'
+      primaryBtn.addEventListener('click', e => {
         e.preventDefault()
         e.stopPropagation()
         const cur = $liveSelection.get()
         if (!cur) return
         const sid = host.state.focusedStoredSessionId.get() ?? host.state.activeSessionId.get()
+        if (cur.context === 'bot') {
+          addBotQuote({
+            text: cur.text,
+            source_session_id: sid,
+            source_label: cur.sourceLabel,
+          })
+          clearSelection()
+          requestBotFocus(cur.botMode)
+          return
+        }
+        if (cur.context === 'doc') {
+          addBotQuote({
+            text: cur.text,
+            source_session_id: sid,
+            source_label: cur.sourceLabel,
+          })
+          clearSelection()
+          host.notify({ kind: 'info', message: t('selectBotQuoteToast') })
+          return
+        }
         addMainQuote(
           {
             text: cur.text,
@@ -126,15 +192,45 @@ function mountSelectionPopover(): () => void {
       sep.className = 'ss-sel-popover-sep'
       sep.setAttribute('aria-hidden', 'true')
 
-      askSideBtn = document.createElement('button')
-      askSideBtn.type = 'button'
-      askSideBtn.className = 'ss-sel-popover-btn'
-      askSideBtn.addEventListener('click', e => {
+      secondaryBtn = document.createElement('button')
+      secondaryBtn.type = 'button'
+      secondaryBtn.className = 'ss-sel-popover-btn'
+      secondaryBtn.addEventListener('click', e => {
         e.preventDefault()
         e.stopPropagation()
         const cur = $liveSelection.get()
         if (!cur) return
         const sid = host.state.focusedStoredSessionId.get() ?? host.state.activeSessionId.get()
+        if (cur.context === 'bot') {
+          addMainQuote(
+            {
+              text: cur.text,
+              source_session_id: sid,
+              source_label: cur.sourceLabel,
+            },
+            cur.botMode === 'companion' ? sid : null
+          )
+          clearSelection()
+          if (cur.botMode === 'companion') {
+            host.composer.focus(sid)
+          } else {
+            host.notify({ kind: 'info', message: t('selectMainQuoteToast') })
+          }
+          return
+        }
+        if (cur.context === 'doc') {
+          addMainQuote(
+            {
+              text: cur.text,
+              source_session_id: sid,
+              source_label: cur.sourceLabel,
+            },
+            null
+          )
+          clearSelection()
+          host.notify({ kind: 'info', message: t('selectMainQuoteToast') })
+          return
+        }
         addBotQuote({
           text: cur.text,
           source_session_id: sid,
@@ -142,19 +238,28 @@ function mountSelectionPopover(): () => void {
         })
         clearSelection()
         openCompanionPane({ tab: 'bot' })
+        requestBotFocus('companion')
       })
 
-      el.append(addToChatBtn, sep, askSideBtn)
+      el.append(primaryBtn, sep, secondaryBtn)
       document.body.appendChild(el)
     }
 
-    if (addToChatBtn) addToChatBtn.textContent = t('selectAddToChat')
-    if (askSideBtn) askSideBtn.textContent = t('selectAskSidebar')
+    if (sel.context === 'bot') {
+      if (primaryBtn) primaryBtn.textContent = t('selectQuoteBot')
+      if (secondaryBtn) secondaryBtn.textContent = t('selectAddMainChat')
+    } else if (sel.context === 'doc') {
+      if (primaryBtn) primaryBtn.textContent = t('selectAskBot')
+      if (secondaryBtn) secondaryBtn.textContent = t('selectAddMainChat')
+    } else {
+      if (primaryBtn) primaryBtn.textContent = t('selectAddToChat')
+      if (secondaryBtn) secondaryBtn.textContent = t('selectAskSidebar')
+    }
 
-    const estHalfW = 118
-    const popoverH = 38
+    const halfW = (el.offsetWidth || 236) / 2
+    const popoverH = el.offsetHeight || 38
     const centerX = sel.rect.left + sel.rect.width / 2
-    const clampedX = Math.max(estHalfW + 10, Math.min(window.innerWidth - estHalfW - 10, centerX))
+    const clampedX = Math.max(halfW + 10, Math.min(window.innerWidth - halfW - 10, centerX))
     const placeAbove = sel.rect.top >= popoverH + 14
     const topY = placeAbove
       ? Math.max(8, sel.rect.top - popoverH - 8)
@@ -213,8 +318,8 @@ const plugin: HermesPlugin = {
   id: 'study-spaces',
   name: 'Study Spaces',
   description:
-    'Multi-session Study Spaces with shared PDF/material close-reading, CAS-versioned Wiki & Diff/rollback, auto-digest, select-to-quote, Dynamic Island badge, and animated pixel companion.',
-  version: '0.1.0',
+    'Multi-session Study Spaces with shared PDF/material close-reading, CAS-versioned Wiki & Diff/rollback, Obsidian-style Knowledge Graph, auto-digest, select-to-quote, Dynamic Island badge, and animated pixel companion.',
+  version: '0.2.0',
   defaultEnabled: true,
   register(ctx) {
     ctx.onDispose(bindI18n(ctx.i18n))
@@ -268,7 +373,9 @@ const plugin: HermesPlugin = {
         dismissSelection()
         return
       }
-      if (isEditableOrPluginNode(sel.anchorNode) || isEditableOrPluginNode(sel.focusNode)) {
+      const anchorTarget = classifySelectionNode(sel.anchorNode)
+      const focusTarget = classifySelectionNode(sel.focusNode)
+      if (!anchorTarget || !focusTarget || anchorTarget.context !== focusTarget.context) {
         dismissSelection()
         return
       }
@@ -289,7 +396,9 @@ const plugin: HermesPlugin = {
       }
       $liveSelection.set({
         text: text.slice(0, 3000),
-        sourceLabel: t('selectSourceLabel'),
+        sourceLabel: anchorTarget.sourceLabel,
+        context: anchorTarget.context,
+        botMode: anchorTarget.botMode ?? focusTarget.botMode,
         rect: {
           left: rect.left,
           top: rect.top,
@@ -298,11 +407,16 @@ const plugin: HermesPlugin = {
         },
       })
     }
-    ctx.addEventListener(document, 'mouseup', ev => {
-      const target = (ev as MouseEvent).target as Node | null
-      if (target && isEditableOrPluginNode(target)) return
-      ctx.setTimeout(syncSelection, 10)
-    })
+    ctx.addEventListener(
+      document,
+      'mouseup',
+      ev => {
+        const target = (ev as MouseEvent).target as Node | null
+        if (target && isEditableOrPopover(target)) return
+        ctx.setTimeout(syncSelection, 10)
+      },
+      true
+    )
     ctx.addEventListener(document, 'mousedown', ev => {
       const target = (ev as MouseEvent).target as HTMLElement | null
       if (target && target.closest?.(`#${POPOVER_ID}`)) return

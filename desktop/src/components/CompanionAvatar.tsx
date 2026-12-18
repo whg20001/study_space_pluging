@@ -1,8 +1,8 @@
-import { Button, Codicon, host, useValue } from '@hermes/plugin-sdk'
+import { Codicon, host, useValue } from '@hermes/plugin-sdk'
 import { useEffect, useRef, useState } from 'react'
 import { COMPANION_SPRITES, type CompanionAction } from '../assets/companionSprite'
 import { useT } from '../i18n'
-import { $customSkins, resetCustomSkins, setCustomSkin } from '../state'
+import { $customSkins, isSafeCompanionSkinDataUrl, resetCustomSkins, setCustomSkin } from '../state'
 
 interface Props {
   action: CompanionAction
@@ -14,6 +14,7 @@ interface Props {
 
 const ACTION_ORDER: CompanionAction[] = ['idle', 'working', 'organizing']
 const MAX_SKIN_BYTES = 512 * 1024
+const ALLOWED_SKIN_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -113,13 +114,20 @@ export function CompanionAvatar({
 
   const handleUploadSkin = async (target: CompanionAction, file: File | undefined) => {
     if (!file) return
+    if (file.type && !ALLOWED_SKIN_MIMES.has(file.type.toLowerCase())) {
+      host.notify({ kind: 'warning', message: t('companionSkinInvalidType') })
+      return
+    }
     if (file.size > MAX_SKIN_BYTES) {
       host.notify({ kind: 'warning', message: t('companionSkinTooLarge') })
       return
     }
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      setCustomSkin(target, dataUrl)
+      if (!isSafeCompanionSkinDataUrl(dataUrl) || !setCustomSkin(target, dataUrl)) {
+        host.notify({ kind: 'warning', message: t('companionSkinInvalidType') })
+        return
+      }
       host.notify({ kind: 'success', message: t('companionSkinSaved') })
     } catch (err) {
       host.notifyError(err, 'Failed to load image')
@@ -135,24 +143,23 @@ export function CompanionAvatar({
   return (
     <div className="ss-companion-stage">
       <div className="ss-companion-tools">
-        <Button size="xs" variant="ghost" title={t('companionSkinTip')} onClick={() => setSkinModalOpen(true)} type="button">
+        <button className="ss-btn ss-btn--icon-sm" title={t('companionSkinTip')} onClick={() => setSkinModalOpen(true)} type="button">
           <Codicon name="symbol-color" size="0.8rem" />
-        </Button>
+        </button>
         {showClear && onClearHistory && (
-          <Button size="xs" variant="ghost" title={t('companionClearTip')} onClick={onClearHistory} type="button">
+          <button className="ss-btn ss-btn--icon-sm ss-btn--icon-danger" title={t('companionClearTip')} onClick={onClearHistory} type="button">
             <Codicon name="clear-all" size="0.8rem" />
-          </Button>
+          </button>
         )}
         {onOpenFullPage && (
-          <Button
-            size="xs"
-            variant="ghost"
+          <button
+            className="ss-btn ss-btn--icon-sm"
             title={t('companionFullPageTip')}
             onClick={onOpenFullPage}
             type="button"
           >
             <Codicon name="screen-full" size="0.8rem" />
-          </Button>
+          </button>
         )}
       </div>
 
@@ -175,9 +182,9 @@ export function CompanionAvatar({
                 <Codicon name="symbol-color" size="0.95rem" />
                 {t('companionSkinTitle')}
               </div>
-              <Button size="xs" variant="ghost" onClick={() => setSkinModalOpen(false)} type="button">
+              <button className="ss-btn ss-btn--icon" onClick={() => setSkinModalOpen(false)} title={t('close')} type="button">
                 <Codicon name="close" size="0.85rem" />
-              </Button>
+              </button>
             </div>
 
             <div className="ss-muted">{t('companionSkinDesc')}</div>
@@ -212,13 +219,13 @@ export function CompanionAvatar({
                           e.target.value = ''
                         }}
                       />
-                      <Button size="xs" variant="secondary" onClick={() => slot.ref.current?.click()} type="button">
+                      <button className="ss-btn ss-btn--sm ss-btn--pill" onClick={() => slot.ref.current?.click()} type="button">
                         {t('companionSkinUpload')}
-                      </Button>
+                      </button>
                       {current && (
-                        <Button size="xs" variant="ghost" onClick={() => setCustomSkin(slot.key, null)} type="button">
+                        <button className="ss-btn ss-btn--sm" onClick={() => setCustomSkin(slot.key, null)} type="button">
                           {t('companionSkinClear')}
-                        </Button>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -227,9 +234,8 @@ export function CompanionAvatar({
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
-              <Button
-                size="sm"
-                variant="outline"
+              <button
+                className="ss-btn ss-btn--md ss-btn--subtle"
                 onClick={() => {
                   resetCustomSkins()
                   host.notify({ kind: 'info', message: t('companionSkinResetDone') })
@@ -237,10 +243,10 @@ export function CompanionAvatar({
                 type="button"
               >
                 {t('companionSkinResetAll')}
-              </Button>
-              <Button size="sm" variant="default" onClick={() => setSkinModalOpen(false)} type="button">
+              </button>
+              <button className="ss-btn ss-btn--md ss-btn--primary" onClick={() => setSkinModalOpen(false)} type="button">
                 {t('close')}
-              </Button>
+              </button>
             </div>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { Button, Codicon } from '@hermes/plugin-sdk'
+import { Codicon } from '@hermes/plugin-sdk'
 import { useState } from 'react'
 import { useT } from '../i18n'
 import type { QuotePayload } from '../types'
@@ -36,9 +36,8 @@ export function QuotePillChip({ quotes, onRemoveOne, onClearAll, onInsertInline 
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               {onInsertInline && (
-                <Button
-                  size="xs"
-                  variant="ghost"
+                <button
+                  className="ss-btn ss-btn--sm"
                   onClick={() => {
                     setOpen(false)
                     onInsertInline()
@@ -46,11 +45,10 @@ export function QuotePillChip({ quotes, onRemoveOne, onClearAll, onInsertInline 
                   type="button"
                 >
                   {t('quoteInsertInput')}
-                </Button>
+                </button>
               )}
-              <Button
-                size="xs"
-                variant="ghost"
+              <button
+                className="ss-btn ss-btn--sm"
                 onClick={() => {
                   setOpen(false)
                   onClearAll()
@@ -58,7 +56,7 @@ export function QuotePillChip({ quotes, onRemoveOne, onClearAll, onInsertInline 
                 type="button"
               >
                 {t('quoteClearAll')}
-              </Button>
+              </button>
             </div>
           </div>
 

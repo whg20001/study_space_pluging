@@ -1,4 +1,4 @@
-import { Button, Codicon, GlyphSpinner, host, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
+import { Codicon, GlyphSpinner, host, useMutation, useQuery, useValue } from '@hermes/plugin-sdk'
 import { useState } from 'react'
 import {
   attachSession,
@@ -89,33 +89,31 @@ export function SpaceRightPane() {
               </select>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {focusedSessionId && (
-                  <Button
-                    size="sm"
-                    variant="default"
+                  <button
+                    className="ss-btn ss-btn--md ss-btn--primary"
                     disabled={attachMut.isPending}
                     onClick={() => attachMut.mutate(attachTargetId || spaces[0].space_id)}
                     type="button"
                   >
                     <Codicon name="pin" size="0.8rem" />
                     {attachMut.isPending ? t('unboundJoining') : t('unboundJoinBtn')}
-                  </Button>
+                  </button>
                 )}
-                <Button
-                  size="sm"
-                  variant="secondary"
+                <button
+                  className="ss-btn ss-btn--md ss-btn--pill"
                   onClick={() => $selectedSpaceId.set(attachTargetId || spaces[0].space_id)}
                   type="button"
                 >
                   {t('unboundOpenBtn')}
-                </Button>
+                </button>
               </div>
             </>
           ) : (
             <div>
-              <Button size="sm" variant="default" onClick={() => host.navigate('/study-spaces')} type="button">
-                <Codicon name="add" size="0.85rem" />
+              <button className="ss-btn ss-btn--md ss-btn--primary" onClick={() => host.navigate('/study-spaces')} type="button">
+                <Codicon name="add" size="0.82rem" />
                 {t('unboundCreateFirst')}
-              </Button>
+              </button>
             </div>
           )}
         </div>
